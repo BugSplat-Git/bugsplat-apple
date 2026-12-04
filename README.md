@@ -100,25 +100,25 @@ Add the following case-sensitive key to your app's `Info.plist`, replacing `DATA
 
 To symbolicate crash reports, you must upload your app's `dSYM` files to the BugSplat server. There are scripts to help with this.
 
-Download BugSplat's cross-platform tool, [symbol-upload-macos](https://docs.bugsplat.com/education/faq/how-to-upload-symbol-files-with-symbol-upload) for Apple Silicon by entering the following command in your terminal.
+Download the [BugSplat CLI](https://github.com/BugSplat-Git/bugsplat-cli) for Apple Silicon by entering the following command in your terminal.
 
 ```sh
-curl -sL -O "https://app.bugsplat.com/download/symbol-upload-macos"
+curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.2.0/bugsplat-cli-aarch64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-aarch64-apple-darwin/bugsplat
 ```
 
 Alternatively, you can download the Intel version via the following command.
 
 ```sh
-curl -sL -O "https://app.bugsplat.com/download/symbol-upload-macos-intel"
+curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.2.0/bugsplat-cli-x86_64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-x86_64-apple-darwin/bugsplat
 ```
 
-Make `symbol-upload-macos` executable
+Upload the dSYM files under a build folder with `bugsplat symbols upload`. Sign in once with `bugsplat login`, or set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page. Add `--dry-run` to list the files without uploading them.
 
 ```sh
-chmod +x symbol-upload-macos
+./bugsplat symbols upload -b DATABASE -a APPLICATION -v VERSION -d BUILD_DIR -f "**/*.dSYM"
 ```
 
-Several options exist to integrate `symbol-upload-macos` into the app build process.
+Several options exist to integrate `bugsplat symbols upload` into the app build process.
 
 - Create an Xcode build-phase script to upload dSYM files after every build. See example script [Symbol_Upload_Examples/Build-Phase-symbol-upload.sh](Symbol_Upload_Examples/Build-Phase-symbol-upload.sh)
 
@@ -128,7 +128,7 @@ Several options exist to integrate `symbol-upload-macos` into the app build proc
 > [!NOTE]
 > For the build-phase script to create dSYM files, change Build Settings `DEBUG_INFORMATION_FORMAT` from `DWARF` to `DWARF with dSYM File`. See inline notes within each script for modifications to Xcode Build Settings required for each script to work.
 
-Please refer to our [documentation](https://docs.bugsplat.com/education/faq/how-to-upload-symbol-files-with-symbol-upload) to learn more about how to use `symbol-upload-macos`.
+Please refer to the [BugSplat CLI README](https://github.com/BugSplat-Git/bugsplat-cli#readme) to learn more about `bugsplat symbols upload`.
 
 ### Initialization
 
