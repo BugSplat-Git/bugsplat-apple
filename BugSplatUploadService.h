@@ -118,17 +118,17 @@ typedef void(^BugSplatFeedbackUploadCompletion)(BugSplatFeedbackResult * _Nullab
 /**
  * Uploads user feedback to BugSplat.
  *
- * Creates a feedback.json file containing the title and description,
+ * Creates a feedback.json file containing the group (as "title") and description,
  * zips it along with any attachments, and uploads using the standard
  * 3-step presigned URL flow with crashTypeId=36 (User.Feedback).
  *
- * @param title The feedback title.
+ * @param group The category the feedback is filed under.
  * @param description Optional feedback description.
  * @param attachments Optional array of file attachments to include.
  * @param metadata Metadata (database, app info, user info, etc).
  * @param completion Called when upload completes or fails.
  */
-- (void)uploadFeedback:(NSString *)title
+- (void)uploadFeedback:(NSString *)group
            description:(nullable NSString *)description
            attachments:(nullable NSArray<BugSplatAttachment *> *)attachments
               metadata:(BugSplatCrashMetadata *)metadata
