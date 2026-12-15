@@ -13,9 +13,17 @@ if [ ! -x "$BUGSPLAT_CLI_DIR/bugsplat" ]; then
 fi
 
 # Without client credentials or a `bugsplat login` session, skip the upload so the build still succeeds.
-if { [ -z "$BUGSPLAT_CLIENT_ID" ] || [ -z "$BUGSPLAT_CLIENT_SECRET" ]; } && ! "$BUGSPLAT_CLI_DIR/bugsplat" whoami > /dev/null 2>&1; then
-    echo "warning: BugSplat: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET, or run bugsplat login, to upload dSYMs. Skipping the upload."
-    exit 0
+# whoami exits 3 when nobody is signed in; any other failure (a network error, say) fails the build.
+if [ -z "$BUGSPLAT_CLIENT_ID" ] || [ -z "$BUGSPLAT_CLIENT_SECRET" ]; then
+    BUGSPLAT_WHOAMI_ERRORS="$("$BUGSPLAT_CLI_DIR/bugsplat" whoami 2>&1 > /dev/null)"
+    BUGSPLAT_WHOAMI_STATUS=$?
+    if [ $BUGSPLAT_WHOAMI_STATUS -eq 3 ]; then
+        echo "warning: BugSplat: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET, or run bugsplat login, to upload dSYMs. Skipping the upload."
+        exit 0
+    elif [ $BUGSPLAT_WHOAMI_STATUS -ne 0 ]; then
+        echo "$BUGSPLAT_WHOAMI_ERRORS"
+        exit $BUGSPLAT_WHOAMI_STATUS
+    fi
 fi
 
 # Credentials: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET (OAuth client credentials
