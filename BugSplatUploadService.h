@@ -118,7 +118,7 @@ typedef void(^BugSplatFeedbackUploadCompletion)(BugSplatFeedbackResult * _Nullab
 /**
  * Uploads user feedback to BugSplat.
  *
- * Creates a feedback.json file containing the group (as "title") and description,
+ * Creates a feedback.json file containing the group and description,
  * zips it along with any attachments, and uploads using the standard
  * 3-step presigned URL flow with crashTypeId=36 (User.Feedback).
  *

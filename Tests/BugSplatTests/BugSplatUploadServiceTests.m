@@ -836,7 +836,7 @@ static NSData *BugSplatTestsFirstZipEntryData(NSData *zipData)
     XCTAssertEqual(bytes[1], 'K');
 }
 
-- (void)testUploadFeedback_WritesGroupAsTitleInFeedbackJson
+- (void)testUploadFeedback_WritesGroupInFeedbackJson
 {
     NSDictionary *presignedResponse = @{@"url": @"https://s3.example.com/test"};
     NSData *presignedData = [NSJSONSerialization dataWithJSONObject:presignedResponse options:0 error:nil];
@@ -867,12 +867,11 @@ static NSData *BugSplatTestsFirstZipEntryData(NSData *zipData)
 
     [self waitForExpectationsWithTimeout:5.0 handler:nil];
 
-    // The server reads the group from "title", so the key must not follow the API's rename.
     MockURLSessionRequest *s3Request = self.mockSession.recordedRequests[1];
     NSData *jsonData = BugSplatTestsFirstZipEntryData(s3Request.bodyData);
     XCTAssertNotNil(jsonData);
     NSDictionary *feedback = [NSJSONSerialization JSONObjectWithData:jsonData ?: [NSData data] options:0 error:nil];
-    NSDictionary *expected = @{@"title": @"UX (Menus)", @"description": @"The back button is hidden"};
+    NSDictionary *expected = @{@"group": @"UX (Menus)", @"description": @"The back button is hidden"};
     XCTAssertEqualObjects(feedback, expected);
 }
 

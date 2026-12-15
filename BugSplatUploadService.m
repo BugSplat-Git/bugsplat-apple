@@ -204,9 +204,8 @@ typedef NS_ENUM(NSInteger, BugSplatUploadErrorCode) {
 
         metadata.crashTypeId = @"36";
 
-        // Create feedback.json content. The server reads the group from "title".
         NSMutableDictionary *feedbackDict = [NSMutableDictionary dictionary];
-        feedbackDict[@"title"] = group;
+        feedbackDict[@"group"] = group;
         feedbackDict[@"description"] = description ?: @"";
 
         NSError *jsonError;
