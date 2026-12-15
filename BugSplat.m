@@ -1745,42 +1745,6 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     [self.uploadService uploadFeedback:group description:description attachments:attachments metadata:metadata completion:completion];
 }
 
-- (void)postFeedbackWithTitle:(NSString *)title
-                  description:(NSString *)description
-                     userName:(NSString *)userName
-                    userEmail:(NSString *)userEmail
-                       appKey:(NSString *)appKey
-                  attachments:(NSArray<BugSplatAttachment *> *)attachments
-                   completion:(void (^)(NSError * _Nullable error))completion
-{
-    [self postFeedback:title
-           description:description
-              userName:userName
-             userEmail:userEmail
-                appKey:appKey
-           attachments:attachments
-            completion:completion];
-}
-
-- (void)postFeedbackWithTitle:(NSString *)title
-                  description:(NSString *)description
-                     userName:(NSString *)userName
-                    userEmail:(NSString *)userEmail
-                       appKey:(NSString *)appKey
-                   attributes:(NSDictionary<NSString *, NSString *> *)attributes
-                  attachments:(NSArray<BugSplatAttachment *> *)attachments
-                   completion:(void (^)(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error))completion
-{
-    [self postFeedback:title
-           description:description
-              userName:userName
-             userEmail:userEmail
-                appKey:appKey
-            attributes:attributes
-           attachments:attachments
-            completion:completion];
-}
-
 #pragma mark - Non-Fatal Error Reporting
 
 - (void)postException:(NSException *)exception

@@ -365,7 +365,7 @@ struct FeedbackSheet: View {
             attachments.append(logAttachment)
         }
 
-        // This sample is pinned to a BugSplat release that labels the group `title`.
+        // This sample is pinned to BugSplat 3.5.0, which labels the group `title`. Use `group:` from 4.0.0.
         BugSplat.shared().postFeedback(
             title: trimmedGroup,
             description: feedbackDescription.isEmpty ? nil : feedbackDescription,

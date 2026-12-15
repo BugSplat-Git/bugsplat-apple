@@ -373,42 +373,6 @@ NS_ASSUME_NONNULL_BEGIN
           completion:(nullable void (^)(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error))completion
     NS_SWIFT_NAME(postFeedback(group:description:userName:userEmail:appKey:attributes:attachments:completion:));
 
-/**
- * Deprecated. Use `-postFeedback:description:userName:userEmail:appKey:attachments:completion:`,
- * which Swift imports as `postFeedback(group:...)`.
- *
- * Swift code written against `postFeedback(title:...)` resolves to this method, so it keeps
- * compiling with a deprecation warning.
- */
-- (void)postFeedbackWithTitle:(NSString *)title
-                  description:(nullable NSString *)description
-                     userName:(nullable NSString *)userName
-                    userEmail:(nullable NSString *)userEmail
-                       appKey:(nullable NSString *)appKey
-                  attachments:(nullable NSArray<BugSplatAttachment *> *)attachments
-                   completion:(nullable void (^)(NSError * _Nullable error))completion
-    NS_SWIFT_NAME(postFeedback(title:description:userName:userEmail:appKey:attachments:completion:))
-    __attribute__((deprecated("Use postFeedback(group:description:userName:userEmail:appKey:attachments:completion:)")));
-
-/**
- * Deprecated. Use
- * `-postFeedback:description:userName:userEmail:appKey:attributes:attachments:completion:`,
- * which Swift imports as `postFeedback(group:...)`.
- *
- * Swift code written against `postFeedback(title:...)` resolves to this method, so it keeps
- * compiling with a deprecation warning.
- */
-- (void)postFeedbackWithTitle:(NSString *)title
-                  description:(nullable NSString *)description
-                     userName:(nullable NSString *)userName
-                    userEmail:(nullable NSString *)userEmail
-                       appKey:(nullable NSString *)appKey
-                   attributes:(nullable NSDictionary<NSString *, NSString *> *)attributes
-                  attachments:(nullable NSArray<BugSplatAttachment *> *)attachments
-                   completion:(nullable void (^)(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error))completion
-    NS_SWIFT_NAME(postFeedback(title:description:userName:userEmail:appKey:attributes:attachments:completion:))
-    __attribute__((deprecated("Use postFeedback(group:description:userName:userEmail:appKey:attributes:attachments:completion:)")));
-
 #pragma mark - Non-Fatal Error Reporting
 
 /**

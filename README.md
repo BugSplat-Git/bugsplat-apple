@@ -345,7 +345,7 @@ BugSplat.shared().postFeedback(
 
 All parameters except `group` are optional. When `userName`, `userEmail`, or `appKey` are nil, BugSplat falls back to the corresponding property values set on the `BugSplat` singleton. You can also include file attachments using an array of `BugSplatAttachment` objects.
 
-In Swift, `postFeedback(title:...)` still compiles but is deprecated. Use `postFeedback(group:...)`.
+> **Upgrading from 3.x:** version 4.0.0 renamed the first argument from `title` to `group`. In Swift, replace `postFeedback(title:` with `postFeedback(group:`; the old label no longer compiles. Objective-C calls to `postFeedback:` need no change, because the argument is unlabeled.
 
 ### Non-Fatal Errors
 
