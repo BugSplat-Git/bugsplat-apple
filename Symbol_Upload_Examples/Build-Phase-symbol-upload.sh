@@ -4,7 +4,7 @@ exec > "/tmp/Xcode_run_script.log" 2>&1
 osascript -e 'display notification "preparing and uploading symbols…" with title "BugSplat"'
 
 # Downloads the BugSplat CLI (https://github.com/BugSplat-Git/bugsplat-cli) once, next to the project.
-BUGSPLAT_CLI_VERSION="v0.2.0"
+BUGSPLAT_CLI_VERSION="v0.4.0"
 BUGSPLAT_CLI_DIR="$PROJECT_DIR/../../Tools/bugsplat-cli/$BUGSPLAT_CLI_VERSION"
 BUGSPLAT_CLI_TARGET="$(uname -m | sed 's/arm64/aarch64/')-apple-darwin"
 if [ ! -x "$BUGSPLAT_CLI_DIR/bugsplat" ]; then
