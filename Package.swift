@@ -21,8 +21,8 @@ let package = Package(
         // BugSplat.xcframework contains PLCrashReporter statically linked
         .binaryTarget(
             name: "BugSplat",
-            url: "https://github.com/BugSplat-Git/bugsplat-apple/releases/download/3.9.0/BugSplat.xcframework.zip",
-            checksum: "d147b97b8b86b54d84e363dd4d8db52330696d25cae465b7cec07b5ccd72b3ae"
+            url: "https://github.com/BugSplat-Git/bugsplat-apple/releases/download/4.0.0/BugSplat.xcframework.zip",
+            checksum: "795b9718f1faa7cf9730ce60467edc8b540beb42b2a2ef664c7832376cb6b688"
         ),
         // Wrapper target that links dependencies
         // Sources/BugSplatPackage/Empty.swift satisfies SPM's requirement for source files

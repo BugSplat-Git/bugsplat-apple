@@ -1696,7 +1696,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
 
 #pragma mark - User Feedback
 
-- (void)postFeedback:(NSString *)title
+- (void)postFeedback:(NSString *)group
          description:(NSString *)description
             userName:(NSString *)userName
            userEmail:(NSString *)userEmail
@@ -1706,7 +1706,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
 {
     // Backward-compatible shim: delegate to the attributes/result variant and adapt
     // the result-carrying completion down to the historical error-only signature.
-    [self postFeedback:title
+    [self postFeedback:group
            description:description
               userName:userName
              userEmail:userEmail
@@ -1721,7 +1721,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     }];
 }
 
-- (void)postFeedback:(NSString *)title
+- (void)postFeedback:(NSString *)group
          description:(NSString *)description
             userName:(NSString *)userName
            userEmail:(NSString *)userEmail
@@ -1742,7 +1742,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     metadata.crashTypeId = @"36";
     metadata.attributes = attributes;
 
-    [self.uploadService uploadFeedback:title description:description attachments:attachments metadata:metadata completion:completion];
+    [self.uploadService uploadFeedback:group description:description attachments:attachments metadata:metadata completion:completion];
 }
 
 #pragma mark - Non-Fatal Error Reporting

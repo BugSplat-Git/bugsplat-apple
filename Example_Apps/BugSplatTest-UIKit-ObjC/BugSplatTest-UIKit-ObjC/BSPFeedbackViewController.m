@@ -52,7 +52,7 @@
 
 // Form controls
 @property (nonatomic, strong) UISegmentedControl *segmented;
-@property (nonatomic, strong) UITextField *titleField;
+@property (nonatomic, strong) UITextField *groupField;
 @property (nonatomic, strong) UITextView *descriptionView;
 @property (nonatomic, strong) UITextField *nameField;
 @property (nonatomic, strong) UITextField *emailField;
@@ -143,8 +143,8 @@
     self.segmented.selectedSegmentIndex = 0;
     [fields addArrangedSubview:self.segmented];
 
-    self.titleField = [self makeTextField];
-    [fields addArrangedSubview:[self makeFieldWithLabel:@"Title" required:YES input:[self boxedInput:self.titleField]]];
+    self.groupField = [self makeTextField];
+    [fields addArrangedSubview:[self makeFieldWithLabel:@"Group" required:YES input:[self boxedInput:self.groupField]]];
 
     self.descriptionView = [UITextView new];
     self.descriptionView.font = [UIFont systemFontOfSize:15];
@@ -516,7 +516,7 @@
 /// Keeps the focused field visible after the scroll view shrinks for the keyboard.
 - (void)scrollActiveFieldToVisible {
     UIView *active = nil;
-    for (UIView *field in @[ self.titleField, self.descriptionView, self.nameField, self.emailField ]) {
+    for (UIView *field in @[ self.groupField, self.descriptionView, self.nameField, self.emailField ]) {
         if (field.isFirstResponder) { active = field; break; }
     }
     if (!active) return;
@@ -539,7 +539,7 @@
 }
 
 - (void)updateSendEnabled {
-    NSString *trimmed = [self.titleField.text stringByTrimmingCharactersInSet:
+    NSString *trimmed = [self.groupField.text stringByTrimmingCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
     BOOL enabled = trimmed.length > 0 && !self.submitting;
     self.sendButton.enabled = enabled;
@@ -564,7 +564,7 @@
         [self.sendSpinner stopAnimating];
     }
     self.segmented.enabled = !submitting;
-    self.titleField.enabled = !submitting;
+    self.groupField.enabled = !submitting;
     self.descriptionView.editable = !submitting;
     self.nameField.enabled = !submitting;
     self.emailField.enabled = !submitting;
@@ -574,9 +574,9 @@
 }
 
 - (void)submitTapped {
-    NSString *trimmedTitle = [self.titleField.text stringByTrimmingCharactersInSet:
+    NSString *trimmedGroup = [self.groupField.text stringByTrimmingCharactersInSet:
                               [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (trimmedTitle.length == 0) return;
+    if (trimmedGroup.length == 0) return;
 
     self.errorLabel.hidden = YES;
     [self setSubmitting:YES];
@@ -599,7 +599,7 @@
     NSString *email = self.emailField.text;
 
     __weak typeof(self) weakSelf = self;
-    [[BugSplat shared] postFeedback:trimmedTitle
+    [[BugSplat shared] postFeedback:trimmedGroup
                         description:descText.length > 0 ? descText : nil
                            userName:name.length > 0 ? name : nil
                           userEmail:email.length > 0 ? email : nil
@@ -616,7 +616,7 @@
                                               error.localizedDescription];
                 strongSelf.errorLabel.hidden = NO;
             } else {
-                NSString *detail = [NSString stringWithFormat:@"“%@”", trimmedTitle];
+                NSString *detail = [NSString stringWithFormat:@"“%@”", trimmedGroup];
                 [BSPActivityLog record:BSPActivityTypeFeedback detail:detail];
                 [strongSelf showThanksWithResult:result];
             }
@@ -835,9 +835,9 @@
     return centered;
 }
 
-/// Links directly to the report by id. Feedback reports group by their (unique)
-/// title, so the SDK's infoUrl resolves to a generic page — prefer the id-scoped
-/// crash URL, falling back to the database dashboard.
+/// Links directly to the report by id. Feedback reports with the same group share
+/// a crash group, so the SDK's infoUrl resolves to a generic page — prefer the
+/// id-scoped crash URL, falling back to the database dashboard.
 - (void)openReportWithResult:(BugSplatFeedbackResult *)result {
     NSURLComponents *components;
     if (result.crashId) {

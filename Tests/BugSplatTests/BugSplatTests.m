@@ -23,6 +23,35 @@
 #import "MockURLSession.h"
 #import "BugSplatUploadService.h"
 
+/// Records what -postFeedback: hands to the upload service, without uploading anything.
+@interface BugSplatTestsFeedbackRecorder : BugSplatUploadService
+
+@property (nonatomic, copy, nullable) NSString *group;
+@property (nonatomic, copy, nullable) NSString *feedbackDescription;
+@property (nonatomic, copy, nullable) NSArray<BugSplatAttachment *> *attachments;
+@property (nonatomic, strong, nullable) BugSplatCrashMetadata *metadata;
+
+@end
+
+@implementation BugSplatTestsFeedbackRecorder
+
+- (void)uploadFeedback:(NSString *)group
+           description:(NSString *)description
+           attachments:(NSArray<BugSplatAttachment *> *)attachments
+              metadata:(BugSplatCrashMetadata *)metadata
+            completion:(BugSplatFeedbackUploadCompletion)completion
+{
+    self.group = group;
+    self.feedbackDescription = description;
+    self.attachments = attachments;
+    self.metadata = metadata;
+    if (completion) {
+        completion([[BugSplatFeedbackResult alloc] initWithCrashId:@42 infoUrl:nil], nil);
+    }
+}
+
+@end
+
 @interface BugSplatTests : XCTestCase
 
 @property (nonatomic, strong) BugSplat *bugSplat;
@@ -641,6 +670,43 @@ static NSUInteger BugSplatTestsSignalHandlerType(BugSplat *bugSplat)
 
     XCTAssertFalse(self.bugSplat.useBSDSignalHandlers);
     XCTAssertEqual([self.bugSplat crashReporter], self.mockCrashReporter);
+}
+
+#pragma mark - User Feedback Tests
+
+- (BugSplatTestsFeedbackRecorder *)installFeedbackRecorder
+{
+    BugSplatTestsFeedbackRecorder *recorder =
+        [[BugSplatTestsFeedbackRecorder alloc] initWithDatabase:@"testdb"
+                                                applicationName:@"TestApp"
+                                             applicationVersion:@"1.0.0"
+                                                     urlSession:[[MockURLSession alloc] init]];
+    [self.bugSplat setUploadServiceForTesting:recorder];
+    return recorder;
+}
+
+- (void)testPostFeedback_PassesGroupToUploadService
+{
+    BugSplatTestsFeedbackRecorder *recorder = [self installFeedbackRecorder];
+    __block BugSplatFeedbackResult *received = nil;
+
+    [self.bugSplat postFeedback:@"Friction"
+                    description:@"Signing in takes three screens"
+                       userName:@"Fred"
+                      userEmail:nil
+                         appKey:nil
+                     attributes:@{@"area": @"onboarding"}
+                    attachments:nil
+                     completion:^(BugSplatFeedbackResult *result, NSError *error) {
+        XCTAssertNil(error);
+        received = result;
+    }];
+
+    XCTAssertEqualObjects(recorder.group, @"Friction");
+    XCTAssertEqualObjects(recorder.feedbackDescription, @"Signing in takes three screens");
+    XCTAssertEqualObjects(recorder.metadata.userName, @"Fred");
+    XCTAssertEqualObjects(recorder.metadata.attributes, @{@"area": @"onboarding"});
+    XCTAssertEqualObjects(received.crashId, @42);
 }
 
 @end

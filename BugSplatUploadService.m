@@ -183,7 +183,7 @@ typedef NS_ENUM(NSInteger, BugSplatUploadErrorCode) {
     }
 }
 
-- (void)uploadFeedback:(NSString *)title
+- (void)uploadFeedback:(NSString *)group
            description:(NSString *)description
            attachments:(NSArray<BugSplatAttachment *> *)attachments
               metadata:(BugSplatCrashMetadata *)metadata
@@ -193,20 +193,19 @@ typedef NS_ENUM(NSInteger, BugSplatUploadErrorCode) {
     BugSplatFeedbackUploadCompletion safeCompletion = completion ?: ^(BugSplatFeedbackResult * _Nullable __unused result, NSError * _Nullable __unused error) {};
 
     @try {
-        // Validate that title is non-nil and non-empty
-        if (!title || title.length == 0) {
+        // Validate that group is non-nil and non-empty
+        if (!group || group.length == 0) {
             NSError *error = [NSError errorWithDomain:BugSplatUploadErrorDomain
                                                  code:BugSplatUploadErrorCodeInvalidData
-                                             userInfo:@{NSLocalizedDescriptionKey: @"Feedback title is required and cannot be empty"}];
+                                             userInfo:@{NSLocalizedDescriptionKey: @"Feedback group is required and cannot be empty"}];
             safeCompletion(nil, error);
             return;
         }
 
         metadata.crashTypeId = @"36";
 
-        // Create feedback.json content
         NSMutableDictionary *feedbackDict = [NSMutableDictionary dictionary];
-        feedbackDict[@"title"] = title;
+        feedbackDict[@"group"] = group;
         feedbackDict[@"description"] = description ?: @"";
 
         NSError *jsonError;

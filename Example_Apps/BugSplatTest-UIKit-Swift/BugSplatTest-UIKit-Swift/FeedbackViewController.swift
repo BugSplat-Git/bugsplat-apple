@@ -69,7 +69,7 @@ final class FeedbackViewController: UIViewController {
     private var layoutBottomConstraint: NSLayoutConstraint!
 
     private let segmented = UISegmentedControl(items: FeedbackCategory.allCases.map { $0.rawValue })
-    private let titleField = UITextField()
+    private let groupField = UITextField()
     private let descriptionView = UITextView()
     private let nameField = UITextField()
     private let emailField = UITextField()
@@ -139,8 +139,8 @@ final class FeedbackViewController: UIViewController {
         segmented.addTarget(self, action: #selector(categoryChanged), for: .valueChanged)
         fields.addArrangedSubview(segmented)
 
-        configureTextField(titleField)
-        fields.addArrangedSubview(makeField(label: "Title", required: true, input: boxed(titleField)))
+        configureTextField(groupField)
+        fields.addArrangedSubview(makeField(label: "Group", required: true, input: boxed(groupField)))
 
         descriptionView.font = .systemFont(ofSize: 15)
         descriptionView.textColor = DemoColor.textPrimary
@@ -489,7 +489,7 @@ final class FeedbackViewController: UIViewController {
 
     /// Keeps the focused field visible after the scroll view shrinks for the keyboard.
     private func scrollActiveFieldToVisible() {
-        let fields: [UIView] = [titleField, descriptionView, nameField, emailField]
+        let fields: [UIView] = [groupField, descriptionView, nameField, emailField]
         guard let active = fields.first(where: { $0.isFirstResponder }) else { return }
         let rect = formScrollView.convert(active.bounds, from: active)
         formScrollView.scrollRectToVisible(rect.insetBy(dx: 0, dy: -16), animated: true)
@@ -510,8 +510,8 @@ final class FeedbackViewController: UIViewController {
     }
 
     private func updateSendEnabled() {
-        let hasTitle = !(titleField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let enabled = hasTitle && !isSubmitting
+        let hasGroup = !(groupField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let enabled = hasGroup && !isSubmitting
         sendButton.isEnabled = enabled
         sendButton.alpha = enabled ? 1.0 : 0.45
     }
@@ -533,7 +533,7 @@ final class FeedbackViewController: UIViewController {
             sendSpinner.stopAnimating()
         }
         segmented.isEnabled = !submitting
-        titleField.isEnabled = !submitting
+        groupField.isEnabled = !submitting
         descriptionView.isEditable = !submitting
         nameField.isEnabled = !submitting
         emailField.isEnabled = !submitting
@@ -543,8 +543,8 @@ final class FeedbackViewController: UIViewController {
     }
 
     @objc private func submitTapped() {
-        let trimmedTitle = (titleField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else { return }
+        let trimmedGroup = (groupField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedGroup.isEmpty else { return }
 
         errorLabel.isHidden = true
         setSubmitting(true)
@@ -564,7 +564,7 @@ final class FeedbackViewController: UIViewController {
         let email = emailField.text ?? ""
 
         BugSplat.shared().postFeedback(
-            title: trimmedTitle,
+            group: trimmedGroup,
             description: description.isEmpty ? nil : description,
             userName: name.isEmpty ? nil : name,
             userEmail: email.isEmpty ? nil : email,
@@ -579,7 +579,7 @@ final class FeedbackViewController: UIViewController {
                     self.errorLabel.text = "Feedback failed: \(error.localizedDescription)"
                     self.errorLabel.isHidden = false
                 } else {
-                    ActivityLog.record(.feedback, detail: "\u{201C}\(trimmedTitle)\u{201D}")
+                    ActivityLog.record(.feedback, detail: "\u{201C}\(trimmedGroup)\u{201D}")
                     self.showThanks(result: result)
                 }
             }
@@ -804,8 +804,8 @@ final class FeedbackViewController: UIViewController {
         return centered
     }
 
-    /// Links directly to the report by id. Feedback reports group by their
-    /// (unique) title, so the SDK's infoUrl resolves to a generic page — prefer
+    /// Links directly to the report by id. Feedback reports with the same group
+    /// share a crash group, so the SDK's infoUrl resolves to a generic page — prefer
     /// the id-scoped crash URL, falling back to the database dashboard.
     private func openReport(result: BugSplatFeedbackResult?) {
         var components: URLComponents?
