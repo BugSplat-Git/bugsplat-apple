@@ -304,11 +304,13 @@ Please take a look at the framework-specific [sample applications](#sample-appli
 
 BugSplat supports submitting user feedback (non-crash reports) from your application. Feedback is uploaded using crash type ID 36 (`User.Feedback`) and appears in the BugSplat dashboard alongside crash reports.
 
+The `group` is the category the feedback is filed under, such as `Bug`, `Friction`, `Configuration`, `Idea` or `UX (Menus)`. Put the specifics of one report in the description.
+
 **Swift:**
 
 ```swift
 BugSplat.shared().postFeedback(
-    title: "Login button unresponsive",
+    group: "Bug",
     description: "The login button doesn't respond on the first tap.",
     userName: nil,
     userEmail: nil,
@@ -326,7 +328,7 @@ BugSplat.shared().postFeedback(
 **Obj-C:**
 
 ```objc
-[[BugSplat shared] postFeedback:@"Login button unresponsive"
+[[BugSplat shared] postFeedback:@"Bug"
                     description:@"The login button doesn't respond on the first tap."
                        userName:nil
                       userEmail:nil
@@ -341,7 +343,9 @@ BugSplat.shared().postFeedback(
 }];
 ```
 
-All parameters except `title` are optional. When `userName`, `userEmail`, or `appKey` are nil, BugSplat falls back to the corresponding property values set on the `BugSplat` singleton. You can also include file attachments using an array of `BugSplatAttachment` objects.
+All parameters except `group` are optional. When `userName`, `userEmail`, or `appKey` are nil, BugSplat falls back to the corresponding property values set on the `BugSplat` singleton. You can also include file attachments using an array of `BugSplatAttachment` objects.
+
+> **Upgrading from 3.x:** version 4.0.0 renamed the first argument from `title` to `group`. In Swift, replace `postFeedback(title:` with `postFeedback(group:`; the old label no longer compiles. Objective-C calls to `postFeedback:` need no change, because the argument is unlabeled.
 
 ### Non-Fatal Errors
 

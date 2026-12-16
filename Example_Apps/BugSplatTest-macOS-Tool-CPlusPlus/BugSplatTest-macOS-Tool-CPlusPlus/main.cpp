@@ -26,13 +26,13 @@ int setAttributeAndValue()
 
 int sendFeedback()
 {
-    std::string title, description;
-    std::cout << "Enter feedback title: ";
-    std::getline(std::cin, title);
+    std::string group, description;
+    std::cout << "Enter feedback group: ";
+    std::getline(std::cin, group);
     std::cout << "Enter feedback description: ";
     std::getline(std::cin, description);
 
-    return bugSplatSendFeedback(title, description);
+    return bugSplatSendFeedback(group, description);
 }
 
 int postNonFatalError()

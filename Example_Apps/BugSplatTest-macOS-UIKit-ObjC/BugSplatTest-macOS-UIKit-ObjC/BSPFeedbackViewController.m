@@ -48,7 +48,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
 @property (nonatomic, strong) NSView *thanksContainer;
 
 @property (nonatomic, strong) NSSegmentedControl *segmented;
-@property (nonatomic, strong) NSTextField *titleField;
+@property (nonatomic, strong) NSTextField *groupField;
 @property (nonatomic, strong) NSTextView *descriptionView;
 @property (nonatomic, strong) NSTextField *nameField;
 @property (nonatomic, strong) NSTextField *emailField;
@@ -131,9 +131,9 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
     self.segmented.selectedSegment = 0;
     [self addArrangedField:self.segmented to:fields];
 
-    self.titleField = [self makeTextField];
-    [self addArrangedField:[self makeFieldWithLabel:@"Title" required:YES
-                                              input:[self boxedInput:self.titleField height:36]]
+    self.groupField = [self makeTextField];
+    [self addArrangedField:[self makeFieldWithLabel:@"Group" required:YES
+                                              input:[self boxedInput:self.groupField height:36]]
                         to:fields];
 
     NSScrollView *descScroll = [self makeDescriptionScroll];
@@ -534,7 +534,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
 
 #pragma mark - Form actions
 
-/// NSTextFieldDelegate — re-evaluate the Send button as the title is typed.
+/// NSTextFieldDelegate — re-evaluate the Send button as the group is typed.
 - (void)controlTextDidChange:(NSNotification *)notification {
     [self updateSendEnabled];
 }
@@ -552,7 +552,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
 }
 
 - (void)updateSendEnabled {
-    NSString *trimmed = [self.titleField.stringValue
+    NSString *trimmed = [self.groupField.stringValue
                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     self.sendButton.enabled = trimmed.length > 0 && !self.submitting;
 }
@@ -591,7 +591,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
         [self.sendSpinner stopAnimation:nil];
     }
     self.segmented.enabled = !submitting;
-    self.titleField.enabled = !submitting;
+    self.groupField.enabled = !submitting;
     self.descriptionView.editable = !submitting;
     self.nameField.enabled = !submitting;
     self.emailField.enabled = !submitting;
@@ -601,9 +601,9 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
 }
 
 - (void)submitTapped {
-    NSString *trimmedTitle = [self.titleField.stringValue
+    NSString *trimmedGroup = [self.groupField.stringValue
                               stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (trimmedTitle.length == 0) return;
+    if (trimmedGroup.length == 0) return;
 
     self.errorLabel.hidden = YES;
     [self setSubmitting:YES];
@@ -626,7 +626,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
     NSString *email = self.emailField.stringValue;
 
     __weak typeof(self) weakSelf = self;
-    [[BugSplat shared] postFeedback:trimmedTitle
+    [[BugSplat shared] postFeedback:trimmedGroup
                         description:descText.length > 0 ? descText : nil
                            userName:name.length > 0 ? name : nil
                           userEmail:email.length > 0 ? email : nil
@@ -643,7 +643,7 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
                     [NSString stringWithFormat:@"Feedback failed: %@", error.localizedDescription];
                 strongSelf.errorLabel.hidden = NO;
             } else {
-                NSString *detail = [NSString stringWithFormat:@"“%@”", trimmedTitle];
+                NSString *detail = [NSString stringWithFormat:@"“%@”", trimmedGroup];
                 [BSPActivityLog record:BSPActivityTypeFeedback detail:detail];
                 [strongSelf showThanksWithResult:result];
             }
@@ -838,9 +838,9 @@ static CGFloat const kBSPFeedbackWidth = 480.0;
     [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://bugsplat.com"]];
 }
 
-/// Links directly to the report by id. Feedback reports group by their (unique)
-/// title, so the SDK's infoUrl resolves to a generic page — prefer the id-scoped
-/// crash URL, falling back to the database dashboard.
+/// Links directly to the report by id. Feedback reports with the same group share
+/// a crash group, so the SDK's infoUrl resolves to a generic page — prefer the
+/// id-scoped crash URL, falling back to the database dashboard.
 - (void)openReport:(id)sender {
     NSURLComponents *components;
     if (self.thanksResult.crashId) {

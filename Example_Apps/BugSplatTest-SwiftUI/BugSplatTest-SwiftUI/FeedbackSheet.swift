@@ -89,7 +89,7 @@ struct FeedbackSheet: View {
 
     // Form state — preserved across a failed submit so the user loses nothing.
     @State private var category: FeedbackCategory = .bug
-    @State private var title = ""
+    @State private var group = ""
     @State private var feedbackDescription = ""
     @State private var name = ""
     @State private var email = ""
@@ -105,7 +105,7 @@ struct FeedbackSheet: View {
     }
 
     private var canSubmit: Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSubmitting
+        !group.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSubmitting
     }
 
     var body: some View {
@@ -134,8 +134,8 @@ struct FeedbackSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     categoryPicker
-                    field(label: "Title", required: true) {
-                        TextField("", text: $title)
+                    field(label: "Group", required: true) {
+                        TextField("", text: $group)
                             .textFieldStyle(.plain)
                             .modifier(FieldBox())
                     }
@@ -353,8 +353,8 @@ struct FeedbackSheet: View {
     }
 
     private func submit() {
-        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else { return }
+        let trimmedGroup = group.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedGroup.isEmpty else { return }
 
         isSubmitting = true
         errorMessage = nil
@@ -366,7 +366,7 @@ struct FeedbackSheet: View {
         }
 
         BugSplat.shared().postFeedback(
-            title: trimmedTitle,
+            group: trimmedGroup,
             description: feedbackDescription.isEmpty ? nil : feedbackDescription,
             userName: name.isEmpty ? nil : name,
             userEmail: email.isEmpty ? nil : email,
@@ -379,7 +379,7 @@ struct FeedbackSheet: View {
                 if let error {
                     errorMessage = "Feedback failed: \(error.localizedDescription)"
                 } else {
-                    ActivityLog.record(.feedback, detail: "\u{201C}\(trimmedTitle)\u{201D}")
+                    ActivityLog.record(.feedback, detail: "\u{201C}\(trimmedGroup)\u{201D}")
                     withAnimation { phase = .thanks(result) }
                 }
             }
@@ -510,8 +510,8 @@ struct FeedbackThanksView: View {
         .padding(.top, 2)
     }
 
-    /// Links directly to the report by id. Feedback reports group by their
-    /// (unique) title, so the SDK's infoUrl resolves to a generic page — prefer
+    /// Links directly to the report by id. Feedback reports with the same group
+    /// share a crash group, so the SDK's infoUrl resolves to a generic page — prefer
     /// the id-scoped crash URL, falling back to the database dashboard.
     private func openDashboard() {
         var components: URLComponents?
