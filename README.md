@@ -103,13 +103,13 @@ To symbolicate crash reports, you must upload your app's `dSYM` files to the Bug
 Download the [BugSplat CLI](https://github.com/BugSplat-Git/bugsplat-cli) for Apple Silicon by entering the following command in your terminal.
 
 ```sh
-curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.4.0/bugsplat-cli-aarch64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-aarch64-apple-darwin/bugsplat
+curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.5.0/bugsplat-cli-aarch64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-aarch64-apple-darwin/bugsplat
 ```
 
 Alternatively, you can download the Intel version via the following command.
 
 ```sh
-curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.4.0/bugsplat-cli-x86_64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-x86_64-apple-darwin/bugsplat
+curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.5.0/bugsplat-cli-x86_64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-x86_64-apple-darwin/bugsplat
 ```
 
 Upload the dSYM files under a build folder with `bugsplat symbols upload`. Sign in once with `bugsplat login`, or set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page. Add `--dry-run` to list the files without uploading them.
