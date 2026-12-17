@@ -5,4 +5,5 @@ archives
 build/*
 .build
 Tools/symbol-upload-macos
+Tools/bugsplat-cli
 .build
