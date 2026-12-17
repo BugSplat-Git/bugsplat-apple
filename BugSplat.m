@@ -180,9 +180,12 @@ static id<BugSplatCrashReporterProtocol> BugSplatCreateCrashReporter(BOOL useBSD
 
 @property (nonatomic, strong, nullable) BugSplatHangTracker *hangTracker;
 @property (atomic, copy, nullable) NSString *currentHangFilename;
-/// CFAbsoluteTime at which the hang behind `currentHangFilename` was detected, used to
-/// report how long the main thread stayed wedged before it recovered. 0 when idle.
-@property (atomic, assign) CFAbsoluteTime currentHangDetectedAt;
+/// Hangs detected but not yet recovered from, keyed by detection index: the filename (NSNull
+/// when persisting failed) and the CFAbsoluteTime of detection. Hang queue only.
+@property (nonatomic, strong, nullable) NSMutableDictionary<NSNumber *, id> *pendingHangFilenames;
+@property (nonatomic, strong, nullable) NSMutableDictionary<NSNumber *, NSNumber *> *pendingHangDetectedAt;
+/// Detection indexes whose recovery reached the hang queue before the detection did. Hang queue only.
+@property (nonatomic, strong, nullable) NSMutableIndexSet *hangsRecoveredBeforePersist;
 /// Non-fatal hang reports uploaded (or attempted) during this launch. Bounded by
 /// kBugSplatMaxNonFatalHangReportsPerSession.
 @property (atomic, assign) NSUInteger nonFatalHangReportCount;
@@ -200,6 +203,11 @@ static id<BugSplatCrashReporterProtocol> BugSplatCreateCrashReporter(BOOL useBSD
 
 @implementation BugSplat
 {
+    // The tracker alternates strictly between detection and recovery, so the Nth recovery
+    // belongs to the Nth detection. The two callbacks reach the hang queue by different
+    // routes, so they are paired by these counts rather than by arrival order.
+    _Atomic(NSUInteger) _hangDetectionCount;
+    _Atomic(NSUInteger) _hangRecoveryCount;
     NSString *_bugSplatDatabase;
     NSString *_applicationName;
     NSString *_applicationVersion;
@@ -585,31 +593,63 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     // Stamp the detection time here rather than inside the persist step so
     // bugsplat-hang-recovered-after-ms measures from detection, not from capture.
     CFAbsoluteTime detectedAt = CFAbsoluteTimeGetCurrent();
+    NSUInteger index = atomic_fetch_add(&_hangDetectionCount, 1);
     dispatch_async(self.hangQueue, ^{
-        self.currentHangDetectedAt = detectedAt;
-        [self persistHangReportWithDuration:duration appState:appState];
+        NSString *filename = [self persistHangReportWithDuration:duration appState:appState];
+
+        if ([self.hangsRecoveredBeforePersist containsIndex:index]) {
+            [self.hangsRecoveredBeforePersist removeIndex:index];
+            if (filename) {
+                [self handleRecoveredHangWithFilename:filename detectedAt:detectedAt];
+            }
+            return;
+        }
+
+        if (!self.pendingHangFilenames) {
+            self.pendingHangFilenames = [NSMutableDictionary dictionary];
+            self.pendingHangDetectedAt = [NSMutableDictionary dictionary];
+        }
+        self.pendingHangFilenames[@(index)] = filename ?: (id)[NSNull null];
+        self.pendingHangDetectedAt[@(index)] = @(detectedAt);
     });
 }
 
 - (void)hangTrackerDidRecoverFromHang:(BugSplatHangTracker *)tracker
 {
+    NSUInteger index = atomic_fetch_add(&_hangRecoveryCount, 1);
     dispatch_async(self.hangQueue, ^{
-        NSString *filename = self.currentHangFilename;
-        CFAbsoluteTime detectedAt = self.currentHangDetectedAt;
-        self.currentHangFilename = nil;
-        self.currentHangDetectedAt = 0;
+        id filename = self.pendingHangFilenames[@(index)];
         if (!filename) {
+            if (!self.hangsRecoveredBeforePersist) {
+                self.hangsRecoveredBeforePersist = [NSMutableIndexSet indexSet];
+            }
+            [self.hangsRecoveredBeforePersist addIndex:index];
             return;
         }
 
-        if ([self shouldReportRecoveredHang]) {
-            [self reportNonFatalHangWithFilename:filename detectedAt:detectedAt];
-            return;
+        CFAbsoluteTime detectedAt = self.pendingHangDetectedAt[@(index)].doubleValue;
+        [self.pendingHangFilenames removeObjectForKey:@(index)];
+        [self.pendingHangDetectedAt removeObjectForKey:@(index)];
+        if ([filename isKindOfClass:[NSString class]]) {
+            [self handleRecoveredHangWithFilename:filename detectedAt:detectedAt];
         }
-
-        [self cleanupCrashReportWithFilename:filename];
-        NSLog(@"BugSplat: Main thread recovered from hang; removed persisted report %@", filename);
     });
+}
+
+/// Upload or discard the report of a hang the main thread recovered from. Called on the hang queue.
+- (void)handleRecoveredHangWithFilename:(NSString *)filename detectedAt:(CFAbsoluteTime)detectedAt
+{
+    if ([self.currentHangFilename isEqualToString:filename]) {
+        self.currentHangFilename = nil;
+    }
+
+    if ([self shouldReportRecoveredHang]) {
+        [self reportNonFatalHangWithFilename:filename detectedAt:detectedAt];
+        return;
+    }
+
+    [self cleanupCrashReportWithFilename:filename];
+    NSLog(@"BugSplat: Main thread recovered from hang; removed persisted report %@", filename);
 }
 
 #pragma mark - Non-Fatal Hang Reporting
@@ -787,6 +827,9 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     // Now that the report is non-fatal it is uploadable whatever enableHangDetection says,
     // so a failed in-session upload still retries at the next launch.
     metadata[kBugSplatMetaKeyHangReportOnNextLaunch] = @YES;
+    // It was uploaded in-session without a dialog, so a retry at the next launch is silent
+    // too, even when autoSubmitFatalHangReport left the flag unset at capture.
+    metadata[kBugSplatMetaKeyUserSubmitted] = @YES;
 
     if (![metadata writeToFile:metaFilePath atomically:YES]) {
         NSLog(@"BugSplat: Failed to rewrite recovered hang metadata for %@; discarding", filename);
@@ -947,8 +990,9 @@ didDetectHangWithDuration:(NSTimeInterval)duration
  * Capture a live report via PLCrashReporter with a synthetic "App Hang (Fatal)" exception,
  * text-format it, and persist it (plus metadata) to the crashes directory so the normal
  * next-launch scanner uploads it through the existing pipeline. Called on the hang queue.
+ * Returns the report's basename, or nil if nothing was persisted.
  */
-- (void)persistHangReportWithDuration:(NSTimeInterval)duration appState:(NSString *)appState
+- (nullable NSString *)persistHangReportWithDuration:(NSTimeInterval)duration appState:(NSString *)appState
 {
     NSString *reason = [NSString stringWithFormat:@"Main thread unresponsive for %.0f ms", duration * 1000.0];
     // Capture cannot know the outcome yet, so it always writes the fatal name;
@@ -973,12 +1017,12 @@ didDetectHangWithDuration:(NSTimeInterval)duration
         }
     } @catch (NSException *exception) {
         NSLog(@"BugSplat: Exception generating live hang report: %@ - %@", exception.name, exception.reason);
-        return;
+        return nil;
     }
 
     if (!liveReportData || liveReportData.length == 0) {
         NSLog(@"BugSplat: Failed to generate live hang report: %@", error);
-        return;
+        return nil;
     }
 
     NSString *reportText = nil;
@@ -1000,7 +1044,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     NSString *crashesDir = [self crashesDirectoryPath];
     if (!crashesDir) {
         NSLog(@"BugSplat: Failed to get crashes directory for hang report");
-        return;
+        return nil;
     }
 
     // Use millisecond precision so a hang -> recover -> hang cycle inside the
@@ -1016,7 +1060,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
                                stringByAppendingPathExtension:kBugSplatCrashFileExtension];
     if (![textData writeToFile:crashFilePath atomically:YES]) {
         NSLog(@"BugSplat: Failed to write hang report to disk");
-        return;
+        return nil;
     }
 
     // Build metadata. Unlike crashes there is no PLCrashReporter customData to extract from,
@@ -1071,12 +1115,13 @@ didDetectHangWithDuration:(NSTimeInterval)duration
         // leak a half-formed report.
         NSLog(@"BugSplat: Failed to write hang metadata; removing orphan crash file");
         [[NSFileManager defaultManager] removeItemAtPath:crashFilePath error:nil];
-        return;
+        return nil;
     }
 
     self.currentHangFilename = hangFilename;
     NSLog(@"BugSplat: Persisted hang report %@ (duration %.0fms, state %@)",
           hangFilename, duration * 1000.0, appState);
+    return hangFilename;
 }
 
 #pragma mark - Crash Report Handling

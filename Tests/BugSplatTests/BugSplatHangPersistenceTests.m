@@ -570,6 +570,63 @@ static NSString *const kNonFatalExceptionName = @"App Hang (Non-Fatal)";
                           @"The retry must be silent - no dialog for a hang the app recovered from");
 }
 
+- (void)testRecovery_NonFatalUploadFailure_StaysSilentWithFatalAutoSubmitOff
+{
+    self.bugSplat.enableNonFatalHangReporting = YES;
+    self.bugSplat.autoSubmitFatalHangReport = NO;
+    [self installMockUploadServiceSucceeding:NO];
+
+    NSString *filename = [self persistHangReport];
+    XCTAssertNil([self metadataForFilename:filename][kUserSubmittedKey]);
+    [self.bugSplat hangTrackerDidRecoverFromHang:nil];
+    [self drainHangQueue];
+
+    XCTAssertTrue([self waitForCondition:^BOOL {
+        return self.mockSession.requestCount > 0;
+    } timeout:10.0], @"Upload should have been attempted");
+
+    XCTAssertEqualObjects([self metadataForFilename:filename][kUserSubmittedKey], @YES,
+                          @"The next-launch retry of a non-fatal hang must not show the crash dialog");
+}
+
+- (void)testRecovery_PairsEachRecoveryWithItsOwnDetection
+{
+    // The second detection reaches the hang queue before the first recovery does.
+    NSString *first = [self persistHangReport];
+    [NSThread sleepForTimeInterval:0.01];
+    NSString *second = [self persistHangReport];
+    XCTAssertNotEqualObjects(first, second);
+
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [self.bugSplat hangTrackerDidRecoverFromHang:nil];
+    [self drainHangQueue];
+    XCTAssertFalse([fm fileExistsAtPath:[self crashPathForFilename:first]],
+                   @"The first recovery belongs to the first hang");
+    XCTAssertTrue([fm fileExistsAtPath:[self crashPathForFilename:second]],
+                  @"The second hang has not recovered yet");
+
+    [self.bugSplat hangTrackerDidRecoverFromHang:nil];
+    [self drainHangQueue];
+    XCTAssertFalse([fm fileExistsAtPath:[self crashPathForFilename:second]]);
+}
+
+- (void)testRecovery_ArrivingBeforeItsDetectionStillRemovesTheReport
+{
+    [self.bugSplat hangTrackerDidRecoverFromHang:nil];
+    [self drainHangQueue];
+
+    [self.bugSplat hangTracker:nil didDetectHangWithDuration:3.0 appState:@"active"];
+    [self drainHangQueue];
+
+    NSArray<NSString *> *files = [[NSFileManager defaultManager]
+        contentsOfDirectoryAtPath:[self.bugSplat crashesDirectoryPath] error:nil];
+    NSArray<NSString *> *hangReports = [files filteredArrayUsingPredicate:
+        [NSPredicate predicateWithFormat:@"SELF ENDSWITH '-hang.crash'"]];
+    XCTAssertEqual(hangReports.count, (NSUInteger)0,
+                   @"A hang whose recovery was already seen must not stay on disk as a fatal hang");
+    XCTAssertNil([self.bugSplat currentHangFilename]);
+}
+
 - (void)testNonFatalHangReporting_SessionCapSuppressesFurtherReports
 {
     self.bugSplat.enableNonFatalHangReporting = YES;
