@@ -230,6 +230,33 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     XCTAssertEqual(self.mockDelegate.recoverCount, 1);
 }
 
+- (void)testRecovery_FiresWhenModalUIFollowsAReportedHang
+{
+    __block BOOL blocked = NO;
+    BugSplatHangTracker *tracker =
+        [[BugSplatHangTracker alloc] initWithThresholdSeconds:2.0
+                                                     delegate:self.mockDelegate
+                                       isDebuggerAttachedBlock:^BOOL { return NO; }
+                                             isAppActiveBlock:^BOOL { return YES; }
+                                 isMainThreadBlockedByUIBlock:^BOOL { return blocked; }
+                                                    clockBlock:^CFAbsoluteTime { return (CFAbsoluteTime)0; }
+                                           recoveryDispatcher:^(dispatch_block_t b) { b(); }
+                                                pingDispatcher:^(dispatch_block_t b) { (void)b; }];
+
+    [self pollTracker:tracker times:5];
+    XCTAssertEqual(self.mockDelegate.hangCount, 1);
+
+    // The hang ends straight into a modal, which keeps the pong queued.
+    blocked = YES;
+    [self pollTracker:tracker times:1];
+    XCTAssertEqual(self.mockDelegate.recoverCount, 1, @"entering a modal ends the reported hang");
+
+    // The pong that finally runs when the modal closes must not recover a second time.
+    blocked = NO;
+    [tracker handleMainQueuePong];
+    XCTAssertEqual(self.mockDelegate.recoverCount, 1);
+}
+
 - (void)testRecovery_DoesNotFireWithoutPriorHang
 {
     BugSplatHangTracker *tracker = [self trackerWithThreshold:2.0 debuggerAttached:NO appActive:YES];

@@ -914,16 +914,19 @@ didDetectHangWithDuration:(NSTimeInterval)duration
 
         if (success) {
             NSLog(@"BugSplat: Non-fatal hang report %@ uploaded successfully", filename);
+            // Remove the files before reporting success, so an app that exits on didFinish
+            // does not leave the report behind to be sent again at the next launch.
             dispatch_async(strongSelf.hangQueue, ^{
                 [strongSelf cleanupCrashReportWithFilename:filename];
+                [strongSelf finishNonFatalHangUploadWithSuccess:YES error:nil sessionID:reportSessionID];
             });
-        } else {
-            // Leave the files in place - the next-launch scanner retries them silently.
-            NSLog(@"BugSplat: Failed to upload non-fatal hang report %@: %@ (will retry on next launch)",
-                  filename, error);
+            return;
         }
 
-        [strongSelf finishNonFatalHangUploadWithSuccess:success error:error sessionID:reportSessionID];
+        // Leave the files in place - the next-launch scanner retries them silently.
+        NSLog(@"BugSplat: Failed to upload non-fatal hang report %@: %@ (will retry on next launch)",
+              filename, error);
+        [strongSelf finishNonFatalHangUploadWithSuccess:NO error:error sessionID:reportSessionID];
     }];
 }
 
@@ -1819,8 +1822,13 @@ didDetectHangWithDuration:(NSTimeInterval)duration
             continue;
         }
 
+        // A hang report without its .meta (the process died between the two writes) no longer
+        // says whether fatal hang reporting was on, so this launch's setting decides.
+        NSDictionary *hangMetadata = [baseName hasSuffix:kBugSplatHangFilenameSuffix]
+            ? [self persistedMetadataForCrashFilename:baseName]
+            : nil;
         if ([baseName hasSuffix:kBugSplatHangFilenameSuffix] &&
-            BugSplatHangReportBarredFromLaterLaunch([self persistedMetadataForCrashFilename:baseName])) {
+            (hangMetadata ? BugSplatHangReportBarredFromLaterLaunch(hangMetadata) : !self.enableHangDetection)) {
             NSLog(@"BugSplat: Discarding hang report %@ - fatal hang reporting was not enabled when it was captured",
                   baseName);
             [self cleanupCrashReportWithFilename:baseName];

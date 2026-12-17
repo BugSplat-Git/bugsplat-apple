@@ -43,6 +43,7 @@ static NSString *const kNonFatalExceptionName = @"App Hang (Non-Fatal)";
 /// is the window a real crash dialog's Don't Send can delete the report files in.
 @interface HangLifecycleDelegate : NSObject <BugSplatDelegate>
 @property (nonatomic, copy, nullable) dispatch_block_t onWillSend;
+@property (nonatomic, copy, nullable) dispatch_block_t onDidFinish;
 @property (nonatomic, assign) NSUInteger willSendCount;
 @property (nonatomic, assign) NSUInteger didFinishCount;
 @property (nonatomic, assign) NSUInteger didFailCount;
@@ -78,6 +79,9 @@ static NSString *const kNonFatalExceptionName = @"App Hang (Non-Fatal)";
 {
     [self recordThread];
     self.didFinishCount++;
+    if (self.onDidFinish) {
+        self.onDidFinish();
+    }
 }
 
 - (void)bugSplat:(BugSplat *)bugSplat didFailWithError:(NSError *)error sessionID:(nullable NSUUID *)sessionID
@@ -778,7 +782,50 @@ static NSString *const kNonFatalExceptionName = @"App Hang (Non-Fatal)";
     XCTAssertNotEqualObjects([self.bugSplat currentCrashFilename], filename);
 }
 
+- (void)testProcessPendingCrashReports_DiscardsHangWithoutMetadataWhenFatalReportingIsOff
+{
+    self.bugSplat.enableHangDetection = NO;
+    self.bugSplat.enableNonFatalHangReporting = YES;
+    self.bugSplat.autoSubmitCrashReport = YES;
+    [self installMockUploadServiceSucceeding:NO];
+
+    // The process died after writing the .crash and before its .meta.
+    NSString *filename = [self persistHangReport];
+    [[NSFileManager defaultManager] removeItemAtPath:[self metaPathForFilename:filename] error:nil];
+
+    [self.bugSplat processPendingCrashReports];
+
+    XCTAssertFalse([[NSFileManager defaultManager] fileExistsAtPath:[self crashPathForFilename:filename]],
+                   @"A hang report with no opt-in record must not be uploaded as fatal");
+    XCTAssertEqual(self.mockSession.requestCount, (NSUInteger)0);
+}
+
 #pragma mark - Upload Lifecycle Callbacks
+
+- (void)testNonFatalHangUpload_RemovesFilesBeforeDidFinish
+{
+    self.bugSplat.enableNonFatalHangReporting = YES;
+    [self installMockUploadServiceSucceeding:YES];
+
+    HangLifecycleDelegate *delegate = [[HangLifecycleDelegate alloc] init];
+    self.bugSplat.delegate = delegate;
+
+    NSString *filename = [self persistHangReport];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    __block BOOL filesPresentAtDidFinish = YES;
+    delegate.onDidFinish = ^{
+        filesPresentAtDidFinish = [fm fileExistsAtPath:[self crashPathForFilename:filename]]
+            || [fm fileExistsAtPath:[self metaPathForFilename:filename]];
+    };
+
+    [self.bugSplat hangTrackerDidRecoverFromHang:nil];
+    [self drainHangQueue];
+
+    XCTAssertTrue([self waitForCondition:^BOOL { return delegate.didFinishCount > 0; } timeout:5.0]);
+    XCTAssertFalse(filesPresentAtDidFinish,
+                   @"An app that exits on didFinish must not leave the report to be sent again");
+    XCTAssertTrue(delegate.allCallbacksOnMainThread);
+}
 
 - (void)testNonFatalHangUpload_ReportVanishingAfterWillSendStillDeliversDidFail
 {

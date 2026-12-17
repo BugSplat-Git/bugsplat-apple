@@ -220,6 +220,9 @@ static inline NSInteger BugSplatHangMaxUnansweredPings(NSTimeInterval threshold)
     BOOL(^uiBlockedCheck)(void) = self.isMainThreadBlockedByUIBlock;
     if (uiBlockedCheck && uiBlockedCheck()) {
         atomic_store(&_unansweredPings, 0);
+        // Entering a modal run loop means the main thread moved on, so a hang already
+        // reported has ended. The pong that would say so stays queued until the modal closes.
+        [self recoverReportedWindow];
         return;
     }
 
@@ -250,6 +253,12 @@ static inline NSInteger BugSplatHangMaxUnansweredPings(NSTimeInterval threshold)
 - (void)handleMainQueuePong {
     atomic_store(&_pingOutstanding, false);
     atomic_store(&_unansweredPings, 0);
+    [self recoverReportedWindow];
+}
+
+/// Ends the current window and, if a hang was reported in it, dispatches exactly one recovery
+/// callback. Safe from any thread: the window flag is cleared atomically.
+- (void)recoverReportedWindow {
     bool wasReported = atomic_exchange(&_hangReportedForCurrentWindow, false);
     if (!wasReported) {
         return;
