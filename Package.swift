@@ -6,9 +6,9 @@ import PackageDescription
 let package = Package(
     name: "BugSplat",
     platforms: [
-        .iOS(.v13),
-        .macOS("11.5"),
-        .tvOS(.v13)
+        .iOS("15.0"),
+        .macOS("12.0"),
+        .tvOS("15.0")
     ],
     products: [
         .library(

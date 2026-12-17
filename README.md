@@ -18,8 +18,9 @@ The BugSplat.xcframework enables posting crash reports from iOS, macOS, and Mac 
 
 ## Requirements 📋
 
-- BugSplat for iOS supports iOS 13 and later.
-- BugSplat for macOS supports macOS 11.5 and later.
+- BugSplat for iOS supports iOS 15 and later.
+- BugSplat for macOS supports macOS 12 and later.
+- BugSplat for tvOS supports tvOS 15 and later.
 
 ## Integration 🏗️
 
