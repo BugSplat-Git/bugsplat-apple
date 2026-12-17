@@ -112,7 +112,10 @@ Alternatively, you can download the Intel version via the following command.
 curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.5.0/bugsplat-cli-x86_64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-x86_64-apple-darwin/bugsplat
 ```
 
-Upload the dSYM files under a build folder with `bugsplat symbols upload`. Sign in once with `./bugsplat login`, or set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page. Add `--dry-run` to list the files without uploading them.
+Upload the dSYM files under a build folder with `bugsplat symbols upload`. Add `--dry-run` to list the files without uploading them.
+
+- **Build scripts and CI:** set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page. Keep them in your CI's secrets or your build machine's environment, not in your project.
+- **Running it by hand:** sign in once with `./bugsplat login`.
 
 ```sh
 ./bugsplat symbols upload -b DATABASE -a APPLICATION -v VERSION -d BUILD_DIR -f "**/*.dSYM"

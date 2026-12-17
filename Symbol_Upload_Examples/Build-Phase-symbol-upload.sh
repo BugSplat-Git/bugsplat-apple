@@ -12,21 +12,13 @@ if [ ! -x "$BUGSPLAT_CLI_DIR/bugsplat" ]; then
     curl -sSfL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/$BUGSPLAT_CLI_VERSION/bugsplat-cli-$BUGSPLAT_CLI_TARGET.tar.gz" | tar xz -C "$BUGSPLAT_CLI_DIR" --strip-components 1 "bugsplat-cli-$BUGSPLAT_CLI_TARGET/bugsplat"
 fi
 
-# Without client credentials or a `bugsplat login` session, skip the upload so the build still succeeds.
-# whoami exits 3 when nobody is signed in; any other failure (a network error, say) fails the build.
+# Build phases sign in with OAuth client credentials from the database's Integrations page.
+# Set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET in the environment Xcode runs in (for example a CI
+# secret); don't commit them. Without them, skip the upload so the build still succeeds.
 if [ -z "$BUGSPLAT_CLIENT_ID" ] || [ -z "$BUGSPLAT_CLIENT_SECRET" ]; then
-    BUGSPLAT_WHOAMI_ERRORS="$("$BUGSPLAT_CLI_DIR/bugsplat" whoami 2>&1 > /dev/null)"
-    BUGSPLAT_WHOAMI_STATUS=$?
-    if [ $BUGSPLAT_WHOAMI_STATUS -eq 3 ]; then
-        echo "warning: BugSplat: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET, or run bugsplat login, to upload dSYMs. Skipping the upload."
-        exit 0
-    elif [ $BUGSPLAT_WHOAMI_STATUS -ne 0 ]; then
-        echo "$BUGSPLAT_WHOAMI_ERRORS"
-        exit $BUGSPLAT_WHOAMI_STATUS
-    fi
+    echo "warning: BugSplat: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET to upload dSYMs. Skipping the upload."
+    exit 0
 fi
 
-# Credentials: set BUGSPLAT_CLIENT_ID and BUGSPLAT_CLIENT_SECRET (OAuth client credentials
-# from the database's Integrations page), or run `bugsplat login` once on this Mac.
 # change this line to set the parameters of -b, -a and -v
 "$BUGSPLAT_CLI_DIR/bugsplat" symbols upload -b "Fred" -a "App Name" -v "1.0 (1)" -d "$BUILT_PRODUCTS_DIR" -f "**/*.dSYM"
