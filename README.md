@@ -304,11 +304,13 @@ Please take a look at the framework-specific [sample applications](#sample-appli
 
 BugSplat supports submitting user feedback (non-crash reports) from your application. Feedback is uploaded using crash type ID 36 (`User.Feedback`) and appears in the BugSplat dashboard alongside crash reports.
 
+The `group` is the category the feedback is filed under, such as `Bug`, `Friction`, `Configuration`, `Idea` or `UX (Menus)`. Put the specifics of one report in the description.
+
 **Swift:**
 
 ```swift
 BugSplat.shared().postFeedback(
-    title: "Login button unresponsive",
+    group: "Bug",
     description: "The login button doesn't respond on the first tap.",
     userName: nil,
     userEmail: nil,
@@ -326,7 +328,7 @@ BugSplat.shared().postFeedback(
 **Obj-C:**
 
 ```objc
-[[BugSplat shared] postFeedback:@"Login button unresponsive"
+[[BugSplat shared] postFeedback:@"Bug"
                     description:@"The login button doesn't respond on the first tap."
                        userName:nil
                       userEmail:nil
@@ -341,7 +343,9 @@ BugSplat.shared().postFeedback(
 }];
 ```
 
-All parameters except `title` are optional. When `userName`, `userEmail`, or `appKey` are nil, BugSplat falls back to the corresponding property values set on the `BugSplat` singleton. You can also include file attachments using an array of `BugSplatAttachment` objects.
+All parameters except `group` are optional. When `userName`, `userEmail`, or `appKey` are nil, BugSplat falls back to the corresponding property values set on the `BugSplat` singleton. You can also include file attachments using an array of `BugSplatAttachment` objects.
+
+> **Upgrading from 3.x:** version 4.0.0 renamed the first argument from `title` to `group`. In Swift, replace `postFeedback(title:` with `postFeedback(group:`; the old label no longer compiles. Objective-C calls to `postFeedback:` need no change, because the argument is unlabeled.
 
 ### Non-Fatal Errors
 
@@ -725,6 +729,15 @@ A few practical notes:
 - **Hang reports work the same way.** A fatal hang persists its session ID alongside the report, and at the next launch BugSplat asks your delegate for that session's attachments and application log — and fires the upload lifecycle callbacks — exactly as it does for a crash, so the per-session log file shown above is attached to hang reports too. (Because a hang is captured while the main thread is unresponsive, this delegate work is deferred to the next launch rather than done at hang time, but that is transparent to your delegate implementation.)
 
 Every app in `Example_Apps` demonstrates this pattern end to end.
+
+#### Signal Handlers
+
+BugSplat catches crashes with Mach exception handlers by default (BSD signal handlers on tvOS). A Mach exception handler sees a fault before any signal handler in the process, so it does not work with a runtime that turns some faults into exceptions from its own signal handlers, such as Mono: every `NullReferenceException`, even a caught one, would become a crash report. Set `useBSDSignalHandlers` to `YES` before calling `start` to use BSD signal handlers instead. The runtime can then install its handlers after `start`, handle its own faults, and pass the rest on to BugSplat.
+
+```objc
+[BugSplat shared].useBSDSignalHandlers = YES;
+[[BugSplat shared] start];
+```
 
 #### Bitcode
 

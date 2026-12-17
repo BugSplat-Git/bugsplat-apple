@@ -23,6 +23,35 @@
 #import "MockURLSession.h"
 #import "BugSplatUploadService.h"
 
+/// Records what -postFeedback: hands to the upload service, without uploading anything.
+@interface BugSplatTestsFeedbackRecorder : BugSplatUploadService
+
+@property (nonatomic, copy, nullable) NSString *group;
+@property (nonatomic, copy, nullable) NSString *feedbackDescription;
+@property (nonatomic, copy, nullable) NSArray<BugSplatAttachment *> *attachments;
+@property (nonatomic, strong, nullable) BugSplatCrashMetadata *metadata;
+
+@end
+
+@implementation BugSplatTestsFeedbackRecorder
+
+- (void)uploadFeedback:(NSString *)group
+           description:(NSString *)description
+           attachments:(NSArray<BugSplatAttachment *> *)attachments
+              metadata:(BugSplatCrashMetadata *)metadata
+            completion:(BugSplatFeedbackUploadCompletion)completion
+{
+    self.group = group;
+    self.feedbackDescription = description;
+    self.attachments = attachments;
+    self.metadata = metadata;
+    if (completion) {
+        completion([[BugSplatFeedbackResult alloc] initWithCrashId:@42 infoUrl:nil], nil);
+    }
+}
+
+@end
+
 @interface BugSplatTests : XCTestCase
 
 @property (nonatomic, strong) BugSplat *bugSplat;
@@ -594,6 +623,90 @@
     // Pending report should still be purged (processed) even with debugger attached
     XCTAssertTrue(self.mockCrashReporter.wasPurged);
     XCTAssertFalse(self.mockCrashReporter.wasEnabled);
+}
+
+#pragma mark - Signal Handler Type Tests
+
+// PLCrashReporterSignalHandlerType values, read through KVC from the reporter's private
+// configuration because the tests do not see the PLCrashReporter headers.
+static const NSUInteger kSignalHandlerTypeBSD = 0;
+#if !TARGET_OS_TV
+static const NSUInteger kSignalHandlerTypeMach = 1;
+#endif
+
+static NSUInteger BugSplatTestsSignalHandlerType(BugSplat *bugSplat)
+{
+    return [[(NSObject *)[bugSplat crashReporter] valueForKeyPath:@"config.signalHandlerType"] unsignedIntegerValue];
+}
+
+#if !TARGET_OS_TV
+- (void)testUseBSDSignalHandlers_DefaultsToMach
+{
+    BugSplat *bugSplat = [[BugSplat alloc] init];
+
+    XCTAssertFalse(bugSplat.useBSDSignalHandlers);
+    XCTAssertEqual(BugSplatTestsSignalHandlerType(bugSplat), kSignalHandlerTypeMach);
+}
+#endif
+
+- (void)testUseBSDSignalHandlers_CreatesCrashReporterWithBSDHandlers
+{
+    BugSplat *bugSplat = [[BugSplat alloc] init];
+    id<BugSplatCrashReporterProtocol> original = [bugSplat crashReporter];
+
+    bugSplat.useBSDSignalHandlers = YES;
+
+    XCTAssertTrue(bugSplat.useBSDSignalHandlers);
+    XCTAssertNotEqual([bugSplat crashReporter], original);
+    XCTAssertEqual(BugSplatTestsSignalHandlerType(bugSplat), kSignalHandlerTypeBSD);
+}
+
+- (void)testUseBSDSignalHandlers_IgnoredAfterStart
+{
+    [self.bugSplat setDebuggerAttachedOverride:@NO];
+    [self.bugSplat start];
+
+    self.bugSplat.useBSDSignalHandlers = YES;
+
+    XCTAssertFalse(self.bugSplat.useBSDSignalHandlers);
+    XCTAssertEqual([self.bugSplat crashReporter], self.mockCrashReporter);
+}
+
+#pragma mark - User Feedback Tests
+
+- (BugSplatTestsFeedbackRecorder *)installFeedbackRecorder
+{
+    BugSplatTestsFeedbackRecorder *recorder =
+        [[BugSplatTestsFeedbackRecorder alloc] initWithDatabase:@"testdb"
+                                                applicationName:@"TestApp"
+                                             applicationVersion:@"1.0.0"
+                                                     urlSession:[[MockURLSession alloc] init]];
+    [self.bugSplat setUploadServiceForTesting:recorder];
+    return recorder;
+}
+
+- (void)testPostFeedback_PassesGroupToUploadService
+{
+    BugSplatTestsFeedbackRecorder *recorder = [self installFeedbackRecorder];
+    __block BugSplatFeedbackResult *received = nil;
+
+    [self.bugSplat postFeedback:@"Friction"
+                    description:@"Signing in takes three screens"
+                       userName:@"Fred"
+                      userEmail:nil
+                         appKey:nil
+                     attributes:@{@"area": @"onboarding"}
+                    attachments:nil
+                     completion:^(BugSplatFeedbackResult *result, NSError *error) {
+        XCTAssertNil(error);
+        received = result;
+    }];
+
+    XCTAssertEqualObjects(recorder.group, @"Friction");
+    XCTAssertEqualObjects(recorder.feedbackDescription, @"Signing in takes three screens");
+    XCTAssertEqualObjects(recorder.metadata.userName, @"Fred");
+    XCTAssertEqualObjects(recorder.metadata.attributes, @{@"area": @"onboarding"});
+    XCTAssertEqualObjects(received.crashId, @42);
 }
 
 @end

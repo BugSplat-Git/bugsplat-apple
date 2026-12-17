@@ -120,17 +120,17 @@ int bugSplatSetAttributeValue(std::string attribute, std::string value)
     return 0;
 }
 
-int bugSplatSendFeedback(std::string title, std::string description)
+int bugSplatSendFeedback(std::string group, std::string description)
 {
     @autoreleasepool {
-        NSString *titleString = @(title.c_str());
+        NSString *groupString = @(group.c_str());
         NSString *descriptionString = @(description.c_str());
-        NSLog(@"bugSplatSendFeedback(%@, %@)", titleString, descriptionString);
+        NSLog(@"bugSplatSendFeedback(%@, %@)", groupString, descriptionString);
 
         dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
         __block NSError *feedbackError = nil;
 
-        [[BugSplat shared] postFeedback:titleString
+        [[BugSplat shared] postFeedback:groupString
                             description:descriptionString
                                userName:nil
                               userEmail:nil

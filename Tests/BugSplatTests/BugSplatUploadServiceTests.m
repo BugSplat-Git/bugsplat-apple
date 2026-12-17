@@ -6,9 +6,40 @@
 //
 
 #import <XCTest/XCTest.h>
+#import <compression.h>
 #import "BugSplatUploadService.h"
 #import "BugSplatUploadService+Testing.h"
 #import "MockURLSession.h"
+
+/// Inflates the first entry of a ZIP archive written by BugSplatZipHelper.
+static NSData *BugSplatTestsFirstZipEntryData(NSData *zipData)
+{
+    const NSUInteger headerLength = 30;
+    if (zipData.length < headerLength) {
+        return nil;
+    }
+
+    const uint8_t *bytes = zipData.bytes;
+    uint32_t compressedSize = 0;
+    uint32_t uncompressedSize = 0;
+    uint16_t nameLength = 0;
+    uint16_t extraLength = 0;
+    memcpy(&compressedSize, bytes + 18, sizeof(compressedSize));
+    memcpy(&uncompressedSize, bytes + 22, sizeof(uncompressedSize));
+    memcpy(&nameLength, bytes + 26, sizeof(nameLength));
+    memcpy(&extraLength, bytes + 28, sizeof(extraLength));
+
+    NSUInteger dataOffset = headerLength + nameLength + extraLength;
+    if (zipData.length < dataOffset + compressedSize) {
+        return nil;
+    }
+
+    NSMutableData *inflated = [NSMutableData dataWithLength:uncompressedSize];
+    size_t written = compression_decode_buffer(inflated.mutableBytes, inflated.length,
+                                               bytes + dataOffset, compressedSize,
+                                               NULL, COMPRESSION_ZLIB);
+    return written == uncompressedSize ? inflated : nil;
+}
 
 @interface BugSplatUploadServiceTests : XCTestCase
 
@@ -747,7 +778,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -786,7 +817,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -805,7 +836,46 @@
     XCTAssertEqual(bytes[1], 'K');
 }
 
-- (void)testUploadFeedback_FailsWithEmptyTitle
+- (void)testUploadFeedback_WritesGroupInFeedbackJson
+{
+    NSDictionary *presignedResponse = @{@"url": @"https://s3.example.com/test"};
+    NSData *presignedData = [NSJSONSerialization dataWithJSONObject:presignedResponse options:0 error:nil];
+    [self.mockSession queueResponseWithData:presignedData
+                                   response:[MockURLSession jsonResponseWithStatusCode:200]
+                                      error:nil];
+    [self.mockSession queueResponseWithData:nil
+                                   response:[MockURLSession responseWithStatusCode:200]
+                                      error:nil];
+    [self.mockSession queueResponseWithData:[@"{}" dataUsingEncoding:NSUTF8StringEncoding]
+                                   response:[MockURLSession jsonResponseWithStatusCode:200]
+                                      error:nil];
+
+    XCTestExpectation *expectation = [self expectationWithDescription:@"Feedback upload completes"];
+
+    BugSplatCrashMetadata *metadata = [[BugSplatCrashMetadata alloc] init];
+    metadata.database = @"testdb";
+    metadata.applicationName = @"TestApp";
+    metadata.applicationVersion = @"1.0.0";
+
+    [self.uploadService uploadFeedback:@"UX (Menus)"
+                           description:@"The back button is hidden"
+                           attachments:nil
+                              metadata:metadata
+                            completion:^(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error) {
+        [expectation fulfill];
+    }];
+
+    [self waitForExpectationsWithTimeout:5.0 handler:nil];
+
+    MockURLSessionRequest *s3Request = self.mockSession.recordedRequests[1];
+    NSData *jsonData = BugSplatTestsFirstZipEntryData(s3Request.bodyData);
+    XCTAssertNotNil(jsonData);
+    NSDictionary *feedback = [NSJSONSerialization JSONObjectWithData:jsonData ?: [NSData data] options:0 error:nil];
+    NSDictionary *expected = @{@"group": @"UX (Menus)", @"description": @"The back button is hidden"};
+    XCTAssertEqualObjects(feedback, expected);
+}
+
+- (void)testUploadFeedback_FailsWithEmptyGroup
 {
     XCTestExpectation *expectation = [self expectationWithDescription:@"Feedback fails"];
 
@@ -818,7 +888,7 @@
                               metadata:metadata
                             completion:^(BugSplatFeedbackResult * _Nullable result, NSError * _Nullable error) {
         XCTAssertNotNil(error);
-        XCTAssertTrue([error.localizedDescription containsString:@"title"]);
+        XCTAssertTrue([error.localizedDescription containsString:@"group"]);
         [expectation fulfill];
     }];
 
@@ -826,7 +896,7 @@
     XCTAssertEqual(self.mockSession.requestCount, 0);
 }
 
-- (void)testUploadFeedback_FailsWithNilTitle
+- (void)testUploadFeedback_FailsWithNilGroup
 {
     XCTestExpectation *expectation = [self expectationWithDescription:@"Feedback fails"];
 
@@ -866,7 +936,7 @@
     metadata.applicationVersion = @"1.0.0";
 
     // Passing nil completion should not crash and should still upload
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -895,7 +965,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -933,7 +1003,7 @@
                                                                    attachmentData:attachmentData
                                                                       contentType:@"text/plain"];
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:@[attachment]
                               metadata:metadata
@@ -973,7 +1043,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title only"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:nil
                            attachments:nil
                               metadata:metadata
@@ -1012,7 +1082,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -1051,7 +1121,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -1091,7 +1161,7 @@
     metadata.applicationName = @"TestApp";
     metadata.applicationVersion = @"1.0.0";
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
@@ -1128,7 +1198,7 @@
     metadata.applicationVersion = @"1.0.0";
     metadata.attributes = @{@"category": @"Bug"};
 
-    [self.uploadService uploadFeedback:@"Title"
+    [self.uploadService uploadFeedback:@"Bug"
                            description:@"Desc"
                            attachments:nil
                               metadata:metadata
