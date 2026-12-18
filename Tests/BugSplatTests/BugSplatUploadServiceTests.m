@@ -1216,4 +1216,49 @@ static NSData *BugSplatTestsFirstZipEntryData(NSData *zipData)
     XCTAssertTrue([bodyString containsString:@"Bug"]);
 }
 
+#pragma mark - Environment
+
+/// The commit request's body for a crash uploaded with the given environment.
+- (NSString *)commitBodyForCrashWithEnvironment:(NSString *)environment
+{
+    [self.mockSession queueResponseWithData:[@"{\"url\": \"https://s3.example.com/test\"}" dataUsingEncoding:NSUTF8StringEncoding]
+                                   response:[MockURLSession jsonResponseWithStatusCode:200]
+                                      error:nil];
+    [self.mockSession queueResponseWithData:nil
+                                   response:[MockURLSession responseWithStatusCode:200]
+                                      error:nil];
+    [self.mockSession queueResponseWithData:[@"{}" dataUsingEncoding:NSUTF8StringEncoding]
+                                   response:[MockURLSession jsonResponseWithStatusCode:200]
+                                      error:nil];
+
+    BugSplatCrashMetadata *metadata = [[BugSplatCrashMetadata alloc] init];
+    metadata.environment = environment;
+
+    XCTestExpectation *expectation = [self expectationWithDescription:@"Upload completes"];
+    [self.uploadService uploadCrashReport:[@"crash" dataUsingEncoding:NSUTF8StringEncoding]
+                            crashFilename:@"crash.crashlog"
+                              attachments:nil
+                                 metadata:metadata
+                               completion:^(BOOL success, NSError *error, NSString *infoUrl, NSNumber *crashId) {
+        XCTAssertTrue(success);
+        [expectation fulfill];
+    }];
+    [self waitForExpectationsWithTimeout:5.0 handler:nil];
+
+    MockURLSessionRequest *commitRequest = self.mockSession.recordedRequests[2];
+    return [[NSString alloc] initWithData:commitRequest.request.HTTPBody encoding:NSUTF8StringEncoding];
+}
+
+- (void)testUploadCrashReport_SendsEnvironmentInCommitRequest
+{
+    NSString *body = [self commitBodyForCrashWithEnvironment:@"iOS 1.2.3 (1A2) arm64"];
+    XCTAssertTrue([body containsString:@"name=\"environment\"\r\n\r\niOS 1.2.3 (1A2) arm64\r\n"]);
+}
+
+- (void)testUploadCrashReport_OmitsEnvironmentWhenReportHasNone
+{
+    NSString *body = [self commitBodyForCrashWithEnvironment:nil];
+    XCTAssertFalse([body containsString:@"name=\"environment\""]);
+}
+
 @end

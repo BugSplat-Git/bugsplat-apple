@@ -100,3 +100,14 @@ FOUNDATION_EXPORT NSString *BugSplatPersistedTimestampFromDate(NSDate *date);
  * categories above, whose contracts are not this change's to decide.
  */
 FOUNDATION_EXPORT NSDate *BugSplatDateFromPersistedTimestamp(id value);
+
+#pragma mark - Environment
+
+/**
+ * The OS and architecture this process runs on, in the form bugsplat-native sends:
+ * "iOS 27.3 (24D50) arm64", "macOS 27.2 (26B131) arm64".
+ *
+ * Adds "on arm64" to the architecture under Rosetta and "(simulator)" in the Simulator, and
+ * names macOS for an iOS app running on a Mac.
+ */
+FOUNDATION_EXPORT NSString *BugSplatCurrentEnvironment(void);

@@ -18,6 +18,7 @@
 #import "BugSplatTestSupport.h"
 #import "BugSplatUploadService.h"
 #import "BugSplatUploadService+Testing.h"
+#import "BugSplatUtilities.h"
 #import "BugSplatTestCrashDirectory.h"
 #import "MockCrashReporter.h"
 #import "MockCrashStorage.h"
@@ -254,16 +255,22 @@ static NSString *const kSessionIDKey = @"sessionID";
 /// the given session ID, simulating a crash captured during a previous session.
 - (NSData *)crashReportDataWithEmbeddedSessionID:(NSUUID *)sessionID
 {
+    return [self crashReportDataWithEmbeddedSessionID:sessionID environment:nil];
+}
+
+- (NSData *)crashReportDataWithEmbeddedSessionID:(NSUUID *)sessionID environment:(NSString *)environment
+{
     // A real (non-test) instance carries a real PLCrashReporter.
     BugSplat *previousSession = [[BugSplat alloc] init];
     id<BugSplatCrashReporterProtocol> reporter = [previousSession crashReporter];
 
-    NSDictionary *crashMetadata = @{
+    NSMutableDictionary *crashMetadata = [@{
         @"database": @"testdb",
         @"applicationName": @"TestApp",
         @"applicationVersion": @"1.0.0",
         kSessionIDKey: sessionID.UUIDString,
-    };
+    } mutableCopy];
+    crashMetadata[@"environment"] = environment;
     NSError *archiveError = nil;
     NSData *customData = [NSKeyedArchiver archivedDataWithRootObject:crashMetadata
                                                requiringSecureCoding:NO
@@ -311,6 +318,7 @@ static NSString *const kSessionIDKey = @"sessionID";
     XCTAssertNotNil(decoded, @"customData should decode: %@", error);
     XCTAssertEqualObjects(decoded[kSessionIDKey], self.bugSplat.sessionID.UUIDString,
                           @"customData should carry the current session's ID");
+    XCTAssertEqualObjects(decoded[@"environment"], BugSplatCurrentEnvironment());
 }
 
 #pragma mark - Crash processing tests
@@ -533,6 +541,51 @@ static NSString *const kSessionIDKey = @"sessionID";
                           @"didFinishSending should carry the session ID recovered from the .meta file "
                           @"so the app can clean up the crashed session's log");
     XCTAssertFalse(delegate.didFailCallbackInvoked, @"didFail should not fire on a successful upload");
+}
+
+#pragma mark - Environment tests
+
+/// The commit request's body after a crash captured in a previous session is processed and sent.
+- (NSString *)commitBodyForCrashCapturedWithEnvironment:(NSString *)environment
+{
+    self.mockCrashReporter.hasPendingReport = YES;
+    self.mockCrashReporter.pendingCrashReportData = [self crashReportDataWithEmbeddedSessionID:[NSUUID UUID]
+                                                                                   environment:environment];
+
+    MockURLSession *mockSession = [[MockURLSession alloc] init];
+    NSData *presignJSON = [@"{\"url\":\"https://example.com/presigned\"}" dataUsingEncoding:NSUTF8StringEncoding];
+    [mockSession queueResponseWithData:presignJSON response:[MockURLSession jsonResponseWithStatusCode:200] error:nil];
+    [mockSession queueResponseWithData:nil response:[MockURLSession responseWithStatusCode:200] error:nil];
+    [mockSession queueResponseWithData:[@"{}" dataUsingEncoding:NSUTF8StringEncoding]
+                              response:[MockURLSession jsonResponseWithStatusCode:200]
+                                 error:nil];
+    BugSplatUploadService *uploadService = [[BugSplatUploadService alloc] initWithDatabase:@"testdb"
+                                                                           applicationName:@"TestApp"
+                                                                        applicationVersion:@"1.0.0"
+                                                                                urlSession:mockSession];
+    [uploadService setCompletionDispatcher:^(dispatch_block_t block) { block(); }];
+    [self.bugSplat setUploadServiceForTesting:uploadService];
+    self.bugSplat.autoSubmitCrashReport = YES;
+
+    [self.bugSplat handleNewCrashFromPLCrashReporter];
+    [self.bugSplat processPendingCrashReports];
+
+    XCTAssertEqual(mockSession.requestCount, (NSUInteger)3);
+    return [[NSString alloc] initWithData:mockSession.recordedRequests.lastObject.request.HTTPBody
+                                 encoding:NSUTF8StringEncoding];
+}
+
+- (void)testSubmit_SendsTheEnvironmentTheCrashWasCapturedOn
+{
+    NSString *body = [self commitBodyForCrashCapturedWithEnvironment:@"iOS 1.2.3 (1A2) arm64"];
+    XCTAssertTrue([body containsString:@"name=\"environment\"\r\n\r\niOS 1.2.3 (1A2) arm64\r\n"]);
+}
+
+- (void)testSubmit_SendsNoEnvironmentForACrashFromAnOlderSDK
+{
+    NSString *body = [self commitBodyForCrashCapturedWithEnvironment:nil];
+    XCTAssertFalse([body containsString:@"name=\"environment\""],
+                   @"The OS running the upload may not be the one the app crashed on");
 }
 
 #pragma mark - Hang enrichment tests

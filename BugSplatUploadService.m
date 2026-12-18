@@ -497,6 +497,9 @@ typedef NS_ENUM(NSInteger, BugSplatUploadErrorCode) {
     if (metadata.notes.length > 0) {
         [self appendFormField:@"notes" value:metadata.notes boundary:boundary toData:body];
     }
+    if (metadata.environment.length > 0) {
+        [self appendFormField:@"environment" value:metadata.environment boundary:boundary toData:body];
+    }
     
     // Attributes as JSON string
     if (metadata.attributes.count > 0) {

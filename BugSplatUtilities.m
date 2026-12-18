@@ -6,6 +6,9 @@
 
 #import "BugSplatUtilities.h"
 
+#import <TargetConditionals.h>
+#import <sys/sysctl.h>
+
 
 @implementation NSArray (XMLArrayUtility)
 
@@ -343,4 +346,78 @@ NSDate *BugSplatDateFromPersistedTimestamp(id value)
     }
 
     return [BugSplatPersistedTimestampFormatter() dateFromString:(NSString *)value];
+}
+
+static NSString *BugSplatSysctlString(const char *name)
+{
+    char value[64] = {0};
+    size_t size = sizeof(value) - 1;
+    if (sysctlbyname(name, value, &size, NULL, 0) != 0) {
+        return nil;
+    }
+    return [NSString stringWithUTF8String:value];
+}
+
+static NSString *BugSplatDetectEnvironment(void)
+{
+#if TARGET_OS_TV
+    NSString *osName = @"tvOS";
+#elif TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    NSString *osName = @"iOS";
+#else
+    NSString *osName = @"macOS";
+#endif
+
+    NSOperatingSystemVersion version = NSProcessInfo.processInfo.operatingSystemVersion;
+    NSString *osVersion = [NSString stringWithFormat:@"%ld.%ld", (long)version.majorVersion, (long)version.minorVersion];
+    if (version.patchVersion > 0) {
+        osVersion = [osVersion stringByAppendingFormat:@".%ld", (long)version.patchVersion];
+    }
+
+#if TARGET_OS_IOS
+    if (@available(iOS 14.0, *)) {
+        if (NSProcessInfo.processInfo.isiOSAppOnMac) {
+            osName = @"macOS";
+            // NSProcessInfo reports the iOS version the Mac is compatible with.
+            osVersion = BugSplatSysctlString("kern.osproductversion") ?: osVersion;
+        }
+    }
+#endif
+
+#if defined(__arm64__)
+    NSString *arch = @"arm64";
+#elif defined(__x86_64__)
+    NSString *arch = @"x64";
+#elif defined(__arm__)
+    NSString *arch = @"arm";
+#else
+    NSString *arch = @"x86";
+#endif
+
+    int translated = 0;
+    size_t size = sizeof(translated);
+    if (sysctlbyname("sysctl.proc_translated", &translated, &size, NULL, 0) == 0 && translated == 1) {
+        arch = [arch stringByAppendingString:@" on arm64"];
+    }
+
+#if TARGET_OS_SIMULATOR
+    // kern.osversion is the host Mac's build here, so it is left out.
+    return [NSString stringWithFormat:@"%@ %@ %@ (simulator)", osName, osVersion, arch];
+#else
+    NSString *build = BugSplatSysctlString("kern.osversion");
+    if (build.length > 0) {
+        osVersion = [osVersion stringByAppendingFormat:@" (%@)", build];
+    }
+    return [NSString stringWithFormat:@"%@ %@ %@", osName, osVersion, arch];
+#endif
+}
+
+NSString *BugSplatCurrentEnvironment(void)
+{
+    static NSString *environment = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        environment = BugSplatDetectEnvironment();
+    });
+    return environment;
 }

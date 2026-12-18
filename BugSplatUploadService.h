@@ -35,6 +35,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSDictionary<NSString *, NSString *> *attributes;
 
 /**
+ * The OS and architecture the report was captured on, e.g. "iOS 27.3 (24D50) arm64".
+ * Nil for reports recorded by SDK versions that predate it, and then not sent.
+ */
+@property (nonatomic, copy, nullable) NSString *environment;
+
+/**
  * The time the crash occurred (ISO 8601 formatted string).
  * This may differ from upload time if the crash couldn't be sent immediately.
  */

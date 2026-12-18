@@ -15,6 +15,7 @@
 
 #import <BugSplat/BugSplat.h>
 #import "BugSplat+Testing.h"
+#import "BugSplatUtilities.h"
 #import "BugSplatTestCrashDirectory.h"
 
 // Keys shared with BugSplat.m. Duplicated here rather than exposed via a
@@ -182,6 +183,7 @@ static NSString *const kHangAttrLaunchId = @"bugsplat-hang-launch-id";
 
     // The hang happened in THIS session, so the persisted ID must be the current one.
     XCTAssertEqualObjects(meta[@"sessionID"], self.bugSplat.sessionID.UUIDString);
+    XCTAssertEqualObjects(meta[@"environment"], BugSplatCurrentEnvironment());
 }
 
 - (void)testHangDelegate_MetadataContainsHangAttributes
