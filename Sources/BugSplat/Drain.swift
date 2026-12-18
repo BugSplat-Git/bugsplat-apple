@@ -30,7 +30,11 @@ enum PendingReportDrain {
             if alwaysSend {
                 sendAll(pending)
             } else if options.promptForPendingReports {
-                Task { @MainActor in ReportPrompt.present(pending) }
+                BugSplat.uploadQueue.async {
+                    let toAsk = approved(pending)
+                    guard !toAsk.isEmpty else { return }
+                    Task { @MainActor in ReportPrompt.present(toAsk) }
+                }
             }
         }
         #else
@@ -38,10 +42,25 @@ enum PendingReportDrain {
         #endif
     }
 
+    /// The reports the delegate's `bugSplatShouldSendCrashReport` lets through; the others are discarded.
+    static func approved(_ reports: [PendingReport], discard: (PendingReport) -> Void = { try? BugSplat.discard($0) }) -> [PendingReport] {
+        reports.filter { report in
+            if shouldSend(report) { return true }
+            discard(report)
+            return false
+        }
+    }
+
+    static func shouldSend(_ report: PendingReport) -> Bool {
+        guard let info = BugSplatCrashInfo(report), let delegate = BugSplat.delegate else { return true }
+        return delegate.bugSplatShouldSendCrashReport?(info) ?? true
+    }
+
     /// Uploads the reports one after another on the upload queue; the delegate hears about each.
-    static func sendAll(_ reports: [PendingReport], user: String? = nil, email: String? = nil, description: String? = nil) {
+    /// `ask: false` for reports `approved` has already let through.
+    static func sendAll(_ reports: [PendingReport], ask: Bool = true, user: String? = nil, email: String? = nil, description: String? = nil) {
         BugSplat.uploadQueue.async {
-            for report in reports {
+            for report in ask ? approved(reports) : reports {
                 do {
                     _ = try BugSplat.sendSync(report, user: user, email: email, description: description)
                 } catch {

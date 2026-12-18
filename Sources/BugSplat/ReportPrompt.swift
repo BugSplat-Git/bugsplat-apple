@@ -10,7 +10,7 @@ enum ReportPrompt {
         BugSplat.delegate?.bugSplatWillShowReportPrompt?(reportCount: reports.count)
         guard let presenter = topViewController() else {
             // No UI to ask in (extension, headless launch): fall back to sending.
-            PendingReportDrain.sendAll(reports)
+            PendingReportDrain.sendAll(reports, ask: false)
             return
         }
 
@@ -60,14 +60,14 @@ enum ReportPrompt {
         alert.addAction(UIAlertAction(title: Strings.send, style: .default) { _ in
             let e = entered()
             rememberUserDetails(e.user, e.email)
-            PendingReportDrain.sendAll(reports, user: e.user, email: e.email, description: e.description)
+            PendingReportDrain.sendAll(reports, ask: false, user: e.user, email: e.email, description: e.description)
         })
         alert.addAction(UIAlertAction(title: Strings.alwaysSend, style: .default) { _ in
             let e = entered()
             rememberUserDetails(e.user, e.email)
             PendingReportDrain.alwaysSend = true
             BugSplat.delegate?.bugSplatWillSendReportsAlways?()
-            PendingReportDrain.sendAll(reports, user: e.user, email: e.email, description: e.description)
+            PendingReportDrain.sendAll(reports, ask: false, user: e.user, email: e.email, description: e.description)
         })
         presenter.present(alert, animated: true)
     }

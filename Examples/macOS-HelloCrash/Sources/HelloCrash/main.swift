@@ -44,7 +44,7 @@ case "capture":
         }
     }
 case "feedback":
-    let result = try BugSplat.postFeedbackSync(title: "Feedback from HelloCrash", description: "The Swift sample says hi", attachments: [log])
+    let result = try BugSplat.postFeedbackSync(group: "HelloCrash", description: "The Swift sample says hi", attachments: [log])
     print(result.isDeferred ? "feedback left pending (manual policy)" : "feedback report \(result.crashId) \(result.infoURL?.absoluteString ?? "")")
 case "error":
     struct Boom: Error {}

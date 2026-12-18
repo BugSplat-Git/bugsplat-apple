@@ -29,7 +29,7 @@ struct ContentView: View {
                     Button("Capture a report of the live process") { run { try BugSplat.captureReport() } }
                     Button("Report a caught error") {
                         struct Boom: Error {}
-                        Task { await report { try await BugSplat.post(Boom()) } }
+                        Task { await report { try await BugSplat.postError(Boom(), attributes: ["screen": "Reports"]) } }
                     }
                     Button("Hang the main thread for 6 s") { Thread.sleep(forTimeInterval: 6) }
                     Button("Send feedback") { showFeedback = true }

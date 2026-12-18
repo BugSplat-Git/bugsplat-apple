@@ -89,9 +89,9 @@ extension BugSplat {
         public var dumpType: DumpType = .normal
         /// `nil` disables hang detection.
         public var hangDetection: HangDetection? = nil
-        /// Where reports are kept until uploaded. Default:
-        /// `~/Library/Application Support/BugSplat/<application>-<version>/` (inside the
-        /// container for sandboxed apps).
+        /// Where reports are kept until uploaded. Default: one folder per app,
+        /// `~/Library/Application Support/BugSplat/<bundle identifier>/` (inside the container for
+        /// sandboxed apps), or `<application>-<version>/` for a process without a bundle identifier.
         public var storeDirectory: URL? = nil
         /// Override the `BugSplatMonitor` location (normally found inside the framework).
         public var monitorURL: URL? = nil
@@ -105,8 +105,25 @@ extension BugSplat {
         public var openSupportURL: Bool? = nil
         /// Compute the crash signature and hash on the client before upload. Default on.
         public var crashSignature: Bool = true
-        /// Hosts with their own signal handlers: defer to the previous handler first.
-        public var chainPreviousHandlers: Bool = false
+        #if !os(iOS)
+        /// For hosts whose runtime handles faults in its own BSD signal handlers, such as Mono.
+        ///
+        /// macOS: `start` installs handlers for SIGSEGV, SIGBUS, SIGILL and SIGFPE. A runtime whose
+        /// handlers were installed before `start` sees each fault first: one it recovers from is not
+        /// reported, one it declines is sent to `BugSplatMonitor` from the faulting thread. A
+        /// runtime that installs its handlers after `start` must pass on the faults that are not its
+        /// own (Mono with signal chaining on). Even without this option a fault a runtime recovers
+        /// from is never reported on macOS, because the monitor only takes the process's
+        /// `EXC_CRASH`; the option makes a fault the runtime declines be dumped where it happened
+        /// rather than when the process dies.
+        ///
+        /// tvOS: no effect; capture there always uses signal handlers.
+        ///
+        /// Not available on iOS: the in-process crash handler there takes hardware faults on a Mach
+        /// exception port before they become signals, so this cannot be offered without reporting
+        /// every fault a runtime recovers from.
+        public var useBSDSignalHandlers: Bool = false
+        #endif
         /// Override the server crash type. `nil` = the platform's default (5, Crashpad minidump).
         public var crashTypeId: Int32? = nil
         /// iOS/tvOS only: show the in-app "send report?" prompt for reports left over from a
@@ -155,7 +172,9 @@ extension BugSplat.Options {
         if let dir = themeDirectory { bugsplat_options_set_theme_dir(o, dir.path) }
         if let open = openSupportURL { bugsplat_options_set_open_support_url(o, open ? 1 : 0) }
         bugsplat_options_set_crash_signature(o, crashSignature ? 1 : 0)
-        bugsplat_options_set_chain_previous_signal_handlers(o, chainPreviousHandlers ? 1 : 0)
+        #if os(macOS)
+        bugsplat_options_set_chain_previous_signal_handlers(o, useBSDSignalHandlers ? 1 : 0)
+        #endif
         if let id = crashTypeId { bugsplat_options_set_crash_type_id(o, id) }
         bugsplat_options_set_sdk(o, BugSplat.sdkName, bugsplat_version_string())
         bugsplat_options_set_breadcrumbs(o, breadcrumbs == nil ? 0 : 1, UInt32(clamping: breadcrumbs?.slots ?? 0))
@@ -169,6 +188,7 @@ extension BugSplat.Options {
             bugsplat_options_set_attribute(o, name, value)
         }
         for url in attachments { bugsplat_options_add_attachment(o, url.path) }
+        bugsplat_options_set_should_send(o, BugSplat.nativeShouldSend, nil)
         if logHandler != nil {
             bugsplat_options_set_logger(o, BugSplat.nativeLogCallback, nil)
         }

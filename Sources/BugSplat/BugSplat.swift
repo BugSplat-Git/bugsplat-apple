@@ -12,7 +12,7 @@ import BugSplatNative
 public final class BugSplat: NSObject {
     private override init() {}
 
-    /// Version of the loaded native library, e.g. "9.0.0".
+    /// Version of the loaded native library, e.g. "10.0.0".
     @objc public static var sdkVersion: String { String(cString: bugsplat_version_string()) }
 
     /// Whether `start` succeeded in this process.
@@ -163,31 +163,27 @@ public final class BugSplat: NSObject {
         try BugSplatError.check(bugsplat_capture_report())
     }
 
-    /// Sends user feedback (BugSplat report type 36). Blocks for the upload; use the `async`
-    /// variant or the completion-handler variant from UI code.
-    public static func postFeedbackSync(title: String, description: String? = nil, attachments: [URL] = []) throws -> UploadResult {
+    /// Sends user feedback (BugSplat report type 36). `group` is the category the feedback is filed
+    /// under, such as "Bug", "Friction", "Configuration" or "Idea"; feedback with the same group is
+    /// listed together. Put the specifics of one report in `description`. Blocks for the upload;
+    /// use the `async` variant or the completion-handler variant from UI code.
+    public static func postFeedbackSync(group: String, description: String? = nil, attachments: [URL] = []) throws -> UploadResult {
         try withCStringArray(attachments.map(\.path)) { array, count in
-            try UploadResult.capture { out in bugsplat_post_feedback(title, description, array, count, out) }
+            try UploadResult.capture { out in bugsplat_post_feedback(group, description, array, count, out) }
         }
     }
 
-    /// Sends user feedback (BugSplat report type 36).
-    public static func postFeedback(title: String, description: String? = nil, attachments: [URL] = []) async throws -> UploadResult {
-        try await offMain { try postFeedbackSync(title: title, description: description, attachments: attachments) }
+    /// Sends user feedback (BugSplat report type 36). See `postFeedbackSync(group:description:attachments:)`.
+    public static func postFeedback(group: String, description: String? = nil, attachments: [URL] = []) async throws -> UploadResult {
+        try await offMain { try postFeedbackSync(group: group, description: description, attachments: attachments) }
     }
 
-    /// Objective-C friendly feedback. `completion` runs on the main queue.
-    @objc public static func postFeedback(title: String, description: String?, attachments: [URL],
-                                          completion: @escaping (UploadResultObject?, Error?) -> Void) {
-        uploadQueue.async {
-            let outcome = Result { try postFeedbackSync(title: title, description: description, attachments: attachments) }
-            DispatchQueue.main.async {
-                switch outcome {
-                case .success(let r): completion(UploadResultObject(r), nil)
-                case .failure(let e): completion(nil, e)
-                }
-            }
-        }
+    /// Objective-C friendly feedback: `[BugSplat postFeedback:@"Bug" description:... attachments:... completion:...]`.
+    /// `completion` runs on the main queue.
+    @objc(postFeedback:description:attachments:completion:)
+    public static func postFeedback(group: String, description: String?, attachments: [URL],
+                                    completion: @escaping (UploadResultObject?, Error?) -> Void) {
+        complete(completion) { try postFeedbackSync(group: group, description: description, attachments: attachments) }
     }
 
     /// Posts an AddressSanitizer text report (type 25).
@@ -248,7 +244,8 @@ public final class BugSplat: NSObject {
         try BugSplatError.check(bugsplat_discard_report(report.folder.path))
     }
 
-    /// Uploads every pending report from previous sessions in the background, silently.
+    /// Uploads every pending report from previous sessions in the background, silently. The
+    /// delegate's `bugSplatShouldSendCrashReport` decides each crash and hang report first.
     @objc public static func postPendingReports() throws {
         try BugSplatError.check(bugsplat_post_pending_reports_async())
     }
@@ -306,6 +303,23 @@ public final class BugSplat: NSObject {
             _ = setter(value)
             session?[keyPath: keyPath] = value
         }
+    }
+
+    static func complete(_ completion: @escaping (UploadResultObject?, Error?) -> Void, _ work: @escaping () throws -> UploadResult) {
+        uploadQueue.async {
+            let outcome = Result { try work() }
+            DispatchQueue.main.async {
+                switch outcome {
+                case .success(let r): completion(UploadResultObject(r), nil)
+                case .failure(let e): completion(nil, e)
+                }
+            }
+        }
+    }
+
+    static let nativeShouldSend: bugsplat_should_send_fn = { folder, json, _ in
+        guard let folder, let json, let report = PendingReport(folder: String(cString: folder), json: String(cString: json)) else { return 1 }
+        return PendingReportDrain.shouldSend(report) ? 1 : 0
     }
 
     static func notifyDelegate(_ body: @escaping (BugSplatDelegate) -> Void) {

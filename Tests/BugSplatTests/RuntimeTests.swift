@@ -36,9 +36,9 @@ final class RuntimeTests: XCTestCase {
         BugSplat.user = "runtime@bugsplat.com"
         BugSplat.email = "runtime@bugsplat.com"
         BugSplat.userDescription = "captureReport from XCTest"
-        try BugSplat.setAttribute("branch", value: "feat/9.0-bugsplat-native")
+        try BugSplat.setAttribute("branch", value: "apple-10.0")
         try BugSplat.addAttachment(attachment)
-        XCTAssertEqual(BugSplat.attributes["branch"], "feat/9.0-bugsplat-native")
+        XCTAssertEqual(BugSplat.attributes["branch"], "apple-10.0")
         XCTAssertEqual(BugSplat.attachments, [attachment])
 
         // Dump the live process; the monitor writes the minidump, imports it into the store and,
@@ -55,7 +55,7 @@ final class RuntimeTests: XCTestCase {
         XCTAssertEqual(report.database, Self.database)
         XCTAssertEqual(report.application, "BugSplatAppleRuntimeTest")
         XCTAssertEqual(report.environment, environment)
-        XCTAssertEqual(report.attributes["branch"], "feat/9.0-bugsplat-native")
+        XCTAssertEqual(report.attributes["branch"], "apple-10.0")
         XCTAssertEqual(report.attributes["suite"], "RuntimeTests")
         XCTAssertTrue(report.attachments.contains("session.log"), "\(report.attachments)")
         XCTAssertEqual(report.uploadPolicy, "manual")
@@ -68,18 +68,24 @@ final class RuntimeTests: XCTestCase {
         XCTAssertTrue(BugSplat.pendingReports().isEmpty, "uploaded folders are removed from the store")
 
         // Feedback goes through the same uploader from inside the process.
-        let feedback = try await BugSplat.postFeedback(title: "RuntimeTests feedback", description: "posted by the Swift SDK", attachments: [attachment])
+        let feedback = try await BugSplat.postFeedback(group: "RuntimeTests", description: "posted by the Swift SDK", attachments: [attachment])
         XCTAssertTrue(feedback.isDeferred, "manual policy leaves feedback pending")
         let pendingFeedback = try XCTUnwrap(BugSplat.pendingReports().first { $0.kind == .feedback })
         let sent = try await BugSplat.send(pendingFeedback)
         XCTAssertGreaterThan(sent.crashId, 0)
         print("BUGSPLAT_RUNTIME_FEEDBACK_ID=\(sent.crashId)")
 
-        // A caught error as a structured report.
+        // A caught error as a structured report, with attributes of its own.
         struct Boom: Error {}
-        let structured = try await BugSplat.post(Boom())
+        let structured = try await BugSplat.postError(Boom(), attributes: ["screen": "Checkout", "suite": "postError"])
         XCTAssertTrue(structured.isDeferred)
         let pendingStructured = try XCTUnwrap(BugSplat.pendingReports().first { $0.kind == .structured })
+        XCTAssertEqual(pendingStructured.attributes["screen"], "Checkout")
+        XCTAssertEqual(pendingStructured.attributes["suite"], "postError", "the report's attribute wins over the session's")
+        XCTAssertEqual(pendingStructured.attributes["branch"], "apple-10.0")
+        XCTAssertEqual(pendingStructured.attributes["bugsplat-nonfatal"], "true")
+        XCTAssertNotNil(pendingStructured.attributes["bugsplat-nonfatal-error-domain"])
+        XCTAssertNil(BugSplat.attributes["screen"], "a report's attributes never reach the session")
         let sentStructured = try await BugSplat.send(pendingStructured)
         XCTAssertGreaterThan(sentStructured.crashId, 0)
         print("BUGSPLAT_RUNTIME_STRUCTURED_ID=\(sentStructured.crashId)")

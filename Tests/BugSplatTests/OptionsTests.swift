@@ -11,7 +11,9 @@ final class OptionsTests: XCTestCase {
         XCTAssertNil(o.storeDirectory)
         XCTAssertNil(o.openSupportURL)
         XCTAssertTrue(o.crashSignature)
-        XCTAssertFalse(o.chainPreviousHandlers)
+        #if !os(iOS)
+        XCTAssertFalse(o.useBSDSignalHandlers)
+        #endif
         XCTAssertTrue(o.promptForPendingReports)
         XCTAssertEqual(o.attributes, [:])
         XCTAssertEqual(o.attachments, [])

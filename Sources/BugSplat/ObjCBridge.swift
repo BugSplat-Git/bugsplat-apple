@@ -15,7 +15,10 @@ public final class BugSplatConfiguration: NSObject {
     /// `nil` = platform default.
     @objc public var openSupportURL: NSNumber?
     @objc public var crashSignature = true
-    @objc public var chainPreviousHandlers = false
+    #if !os(iOS)
+    /// See `BugSplat.Options.useBSDSignalHandlers`.
+    @objc public var useBSDSignalHandlers = false
+    #endif
     /// 0 = platform default.
     @objc public var crashTypeId: Int32 = 0
     @objc public var promptForPendingReports = true
@@ -43,7 +46,9 @@ public final class BugSplatConfiguration: NSObject {
         o.themeDirectory = themeDirectory
         o.openSupportURL = openSupportURL?.boolValue
         o.crashSignature = crashSignature
-        o.chainPreviousHandlers = chainPreviousHandlers
+        #if !os(iOS)
+        o.useBSDSignalHandlers = useBSDSignalHandlers
+        #endif
         o.crashTypeId = crashTypeId != 0 ? crashTypeId : nil
         o.promptForPendingReports = promptForPendingReports
         o.breadcrumbs = breadcrumbs ? BugSplat.Breadcrumbs(slots: breadcrumbSlots) : nil
@@ -84,15 +89,7 @@ extension BugSplat {
             DispatchQueue.main.async { completion(nil, BugSplatError(code: .invalidArgument)) }
             return
         }
-        uploadQueue.async {
-            let outcome = Result { try sendSync(report, user: user, email: email, description: description) }
-            DispatchQueue.main.async {
-                switch outcome {
-                case .success(let r): completion(UploadResultObject(r), nil)
-                case .failure(let e): completion(nil, e)
-                }
-            }
-        }
+        complete(completion) { try sendSync(report, user: user, email: email, description: description) }
     }
 
     @objc public static func discardPendingReport(folder: URL) throws {
