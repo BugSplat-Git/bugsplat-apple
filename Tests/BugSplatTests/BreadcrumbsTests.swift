@@ -15,8 +15,8 @@ final class BreadcrumbsTests: XCTestCase {
         XCTAssertNil(BugSplatConfiguration().options.breadcrumbs)
         let c = BugSplatConfiguration()
         c.breadcrumbs = true
-        c.breadcrumbLogSlots = 64
-        XCTAssertEqual(c.options.breadcrumbs, .init(eventSlots: 0, logSlots: 64))
+        c.breadcrumbSlots = 64
+        XCTAssertEqual(c.options.breadcrumbs, .init(slots: 64))
     }
 
     func testEnumsMatchTheABI() {
@@ -28,26 +28,28 @@ final class BreadcrumbsTests: XCTestCase {
 
     func testNativeOptionsWithBreadcrumbs() {
         var o = BugSplat.Options()
-        o.breadcrumbs = .init(eventSlots: 32, logSlots: 64)
+        o.breadcrumbs = .init(slots: 64)
         let native = o.makeNative(database: "fred", application: "App", version: "1.0")
         XCTAssertNotNil(native)
         bugsplat_options_free(native)
     }
 
-    func testEventAndLogMessageReachTheNativeBlob() throws {
+    func testBreadcrumbsReachTheNativeBlob() throws {
         guard !BugSplat.isStarted else { return }
         let id = UUID().uuidString
-        try BugSplat.addBreadcrumb("event \(id)", category: "store", level: .warning, data: ["sku": "gems_100"])
-        try BugSplat.addLogMessage("log \(id)", category: "net", level: .error)
+        try BugSplat.addBreadcrumb("store \(id)", category: "store", level: .warning, data: ["sku": "gems_100"])
+        try BugSplat.addBreadcrumb("log \(id)", category: "log", level: .error, data: ["channel": "net"])
 
         let blob = try XCTUnwrap(Self.snapshot())
         XCTAssertEqual(String(decoding: blob.prefix(8), as: UTF8.self), "BSCRUMBS")
         XCTAssertEqual(Self.u32(blob, 28), UInt32(blob.count))
+        XCTAssertEqual(Self.u32(blob, 16), 1)
 
-        let events = Self.entries(blob, kind: 1)
-        XCTAssertEqual(events.last, Entry(level: 2, category: "store", message: "event \(id)", data: #"{"sku":"gems_100"}"#))
-        let logs = Self.entries(blob, kind: 2)
-        XCTAssertEqual(logs.last, Entry(level: 3, category: "net", message: "log \(id)", data: ""))
+        let entries = Self.entries(blob)
+        XCTAssertEqual(entries.suffix(2), [
+            Entry(level: 2, category: "store", message: "store \(id)", data: #"{"sku":"gems_100"}"#),
+            Entry(level: 3, category: "log", message: "log \(id)", data: #"{"channel":"net"}"#),
+        ])
     }
 
     func testRejectsBadArguments() {
@@ -110,12 +112,12 @@ final class BreadcrumbsTests: XCTestCase {
         d.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: at, as: UInt32.self)) }
     }
 
-    /// Committed entries of the lane of `kind`, oldest first.
-    static func entries(_ d: Data, kind: UInt32) -> [Entry] {
+    /// Committed breadcrumbs, oldest first.
+    static func entries(_ d: Data) -> [Entry] {
         let headerSize = Int(u32(d, 20)), entrySize = Int(u32(d, 24))
         for i in 0..<Int(u32(d, 16)) {
             let lane = headerSize + entrySize * i
-            guard u32(d, lane) == kind else { continue }
+            guard u32(d, lane) == 1 else { continue }
             let slotCount = Int(u32(d, lane + 4)), slotSize = Int(u32(d, lane + 8))
             let slots = Int(u32(d, lane + 12)), written = Int(u32(d, lane + 20))
             let first = max(1, written - slotCount + 1)

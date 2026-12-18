@@ -158,8 +158,7 @@ extension BugSplat.Options {
         bugsplat_options_set_chain_previous_signal_handlers(o, chainPreviousHandlers ? 1 : 0)
         if let id = crashTypeId { bugsplat_options_set_crash_type_id(o, id) }
         bugsplat_options_set_sdk(o, BugSplat.sdkName, bugsplat_version_string())
-        bugsplat_options_set_breadcrumbs(o, breadcrumbs == nil ? 0 : 1,
-                                         UInt32(clamping: breadcrumbs?.eventSlots ?? 0), UInt32(clamping: breadcrumbs?.logSlots ?? 0))
+        bugsplat_options_set_breadcrumbs(o, breadcrumbs == nil ? 0 : 1, UInt32(clamping: breadcrumbs?.slots ?? 0))
         if let v = key { bugsplat_options_set_key(o, v) }
         if let v = user { bugsplat_options_set_user(o, v) }
         if let v = email { bugsplat_options_set_email(o, v) }

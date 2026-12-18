@@ -139,17 +139,17 @@ do { try riskyOperation() } catch {
 
 ### Breadcrumbs (experimental)
 
-Breadcrumbs are off by default. When you turn them on, every report carries a `breadcrumbs.bsb` file with the latest events and log messages. An event is something your code records; a log message is a line copied from your app's log. Log messages are stored exactly as your app logged them, so they can contain personal data: filter them before you pass them in.
+Breadcrumbs are off by default. When you turn them on, every report carries a `breadcrumbs.bsb` file with the latest breadcrumbs: one timeline of what happened before the crash, from the steps your code records to your app's log warnings and errors (added with category `log`). Breadcrumbs are stored exactly as you pass them in, so they can contain personal data: filter log messages before you add them.
 
 ```swift
-options.breadcrumbs = .init()                         // 128 events and 256 log messages; set eventSlots/logSlots to change
+options.breadcrumbs = .init()                         // the latest 256; set slots to change
 try BugSplat.start(options: options)
 
 try BugSplat.addBreadcrumb("purchase started", category: "store", level: .info, data: ["sku": "gems_100"])
-try BugSplat.addLogMessage(line, category: "network", level: .warning)
+try BugSplat.addBreadcrumb(line, category: "log", level: .warning, data: ["channel": "network"])
 ```
 
-Both calls work from any thread, and also before `start`; entries added before `start` are kept when `start` turns breadcrumbs on. With breadcrumbs off they throw `BugSplatError` `.unsupported`. In Objective-C, set `config.breadcrumbs = YES` and call `[BugSplat addBreadcrumb:category:level:data:error:]` and `[BugSplat addLogMessage:category:level:data:error:]`.
+`addBreadcrumb` works from any thread, and also before `start`; breadcrumbs added before `start` are kept when `start` turns them on. With breadcrumbs off it throws `BugSplatError` `.unsupported`. In Objective-C, set `config.breadcrumbs = YES` (and `config.breadcrumbSlots` to change the count) and call `[BugSplat addBreadcrumb:category:level:data:error:]`.
 
 ### Replay (experimental)
 

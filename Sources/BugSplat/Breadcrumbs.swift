@@ -1,46 +1,37 @@
 import Foundation
 import BugSplatNative
 
-/// Severity of a breadcrumbs event or log message.
+/// Severity of a breadcrumb.
 @objc(BugSplatBreadcrumbLevel)
 public enum BreadcrumbLevel: Int, Sendable {
     case debug = 0, info = 1, warning = 2, error = 3, fatal = 4
 }
 
 extension BugSplat {
-    /// Breadcrumbs (experimental): the latest events and log messages, attached to every report
-    /// as `breadcrumbs.bsb`. Off unless `Options.breadcrumbs` is set. `0` keeps a default
-    /// (128 events, 256 log messages); together at most 2,047.
+    /// Breadcrumbs (experimental): the latest breadcrumbs, attached to every report as
+    /// `breadcrumbs.bsb`. Off unless `Options.breadcrumbs` is set. `slots` is how many are kept:
+    /// `0` keeps the default of 256, at most 2,047.
     public struct Breadcrumbs: Equatable, Sendable {
-        public var eventSlots: Int
-        public var logSlots: Int
+        public var slots: Int
 
-        public init(eventSlots: Int = 0, logSlots: Int = 0) {
-            self.eventSlots = eventSlots
-            self.logSlots = logSlots
+        public init(slots: Int = 0) {
+            self.slots = slots
         }
     }
 
     // MARK: - Breadcrumbs (experimental)
 
-    /// Records an event from the app's own code ("purchase started"). `data` is stored as a JSON
-    /// object and dropped, not cut, when it does not fit. Any thread; also before `start`, where
-    /// entries are kept if `start` turns breadcrumbs on. Throws `.unsupported` when they are off.
+    /// Adds a breadcrumb ("purchase started"). `data` is stored as a JSON object and dropped, not
+    /// cut, when it does not fit. A message from the app's log goes in category `"log"`. Any
+    /// thread; also before `start`, where breadcrumbs are kept if `start` turns them on. Throws
+    /// `.unsupported` when they are off.
     @objc public static func addBreadcrumb(_ message: String, category: String? = nil,
                                            level: BreadcrumbLevel = .info, data: [String: String] = [:]) throws {
         let data = try json(data)
         try BugSplatError.check(bugsplat_add_breadcrumb_ex(category, cenum(level.rawValue), message, data))
     }
 
-    /// Copies a message from the app's log. Log messages are kept apart from events so a noisy
-    /// log never pushes events out. They are stored as they are: filter personal data first.
-    @objc public static func addLogMessage(_ message: String, category: String? = nil,
-                                           level: BreadcrumbLevel = .info, data: [String: String] = [:]) throws {
-        let data = try json(data)
-        try BugSplatError.check(bugsplat_add_log_line(category, cenum(level.rawValue), message, data))
-    }
-
-    /// The clock events and replay frames are stamped with, Unix microseconds UTC. Read it when
+    /// The clock breadcrumbs and replay frames are stamped with, Unix microseconds UTC. Read it when
     /// a frame is captured and pass it to `addReplayFrame`.
     @objc public static var sessionClockMicroseconds: Int64 { bugsplat_session_clock_us() }
 
