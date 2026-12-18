@@ -6,11 +6,11 @@ on:
   pull_request:
 
 env:
-  # bugsplat-native provides the framework this package wraps. Bump NATIVE_REF as branches merge
-  # (feat/m5-swift-binding -> feat/m1-core -> main -> a release tag). feat/breadcrumbs is
-  # bugsplat-native pull 67 (breadcrumbs and replay), a pre-release; replace it with a release before merge.
+  # bugsplat-native provides the framework this package wraps. Bump NATIVE_REF as branches merge.
+  # feat/apple-10-parity is bugsplat-native pull 75 (report attributes, should-send, per-app store),
+  # on top of pull 67 (breadcrumbs and replay); go back to a released bugsplat-native before merge.
   NATIVE_REPO: BugSplat-Git/bugsplat-native
-  NATIVE_REF: feat/breadcrumbs
+  NATIVE_REF: feat/apple-10-parity
   CRASHPAD_COMMIT: db44314646cbd0825a73b58dd2b7b5f4faca64a7   # pinned in bugsplat-native; keep in sync
 
 jobs:
