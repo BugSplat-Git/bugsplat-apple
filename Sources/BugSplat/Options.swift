@@ -62,6 +62,10 @@ public enum Capability: Int, Sendable {
     case fullMemoryDump = 6
     case dynamicAttachments = 7
     case crashSignature = 8
+    /// Breadcrumbs reach crash and hang reports, not only reports built in process.
+    case breadcrumbs = 10
+    /// Replay frames reach crash and hang reports, not only reports built in process.
+    case replay = 11
 }
 
 extension BugSplat {
@@ -108,6 +112,8 @@ extension BugSplat {
         /// iOS/tvOS only: show the in-app "send report?" prompt for reports left over from a
         /// previous session when the policy is `.dialog`. Default on.
         public var promptForPendingReports: Bool = true
+        /// Breadcrumbs (experimental). `nil`, the default, turns them off.
+        public var breadcrumbs: Breadcrumbs? = nil
 
         // Initial report properties, all mutable later.
         public var key: String? = nil
@@ -151,6 +157,9 @@ extension BugSplat.Options {
         bugsplat_options_set_crash_signature(o, crashSignature ? 1 : 0)
         bugsplat_options_set_chain_previous_signal_handlers(o, chainPreviousHandlers ? 1 : 0)
         if let id = crashTypeId { bugsplat_options_set_crash_type_id(o, id) }
+        bugsplat_options_set_sdk(o, BugSplat.sdkName, bugsplat_version_string())
+        bugsplat_options_set_breadcrumbs(o, breadcrumbs == nil ? 0 : 1,
+                                         UInt32(clamping: breadcrumbs?.eventSlots ?? 0), UInt32(clamping: breadcrumbs?.logSlots ?? 0))
         if let v = key { bugsplat_options_set_key(o, v) }
         if let v = user { bugsplat_options_set_user(o, v) }
         if let v = email { bugsplat_options_set_email(o, v) }

@@ -7,9 +7,10 @@ on:
 
 env:
   # bugsplat-native provides the framework this package wraps. Bump NATIVE_REF as branches merge
-  # (feat/m5-swift-binding -> feat/m1-core -> main -> a release tag).
+  # (feat/m5-swift-binding -> feat/m1-core -> main -> a release tag). feat/breadcrumbs is
+  # bugsplat-native pull 67 (breadcrumbs and replay), a pre-release; replace it with a release before merge.
   NATIVE_REPO: BugSplat-Git/bugsplat-native
-  NATIVE_REF: feat/m5-swift-binding
+  NATIVE_REF: feat/breadcrumbs
   CRASHPAD_COMMIT: db44314646cbd0825a73b58dd2b7b5f4faca64a7   # pinned in bugsplat-native; keep in sync
 
 jobs:

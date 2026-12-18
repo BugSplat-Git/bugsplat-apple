@@ -19,6 +19,10 @@ public final class BugSplatConfiguration: NSObject {
     /// 0 = platform default.
     @objc public var crashTypeId: Int32 = 0
     @objc public var promptForPendingReports = true
+    /// Breadcrumbs (experimental). Off by default; 0 slots keeps the default count.
+    @objc public var breadcrumbs = false
+    @objc public var breadcrumbEventSlots = 0
+    @objc public var breadcrumbLogSlots = 0
     @objc public var key: String?
     @objc public var user: String?
     @objc public var email: String?
@@ -43,6 +47,7 @@ public final class BugSplatConfiguration: NSObject {
         o.chainPreviousHandlers = chainPreviousHandlers
         o.crashTypeId = crashTypeId != 0 ? crashTypeId : nil
         o.promptForPendingReports = promptForPendingReports
+        o.breadcrumbs = breadcrumbs ? BugSplat.Breadcrumbs(eventSlots: breadcrumbEventSlots, logSlots: breadcrumbLogSlots) : nil
         o.key = key
         o.user = user
         o.email = email

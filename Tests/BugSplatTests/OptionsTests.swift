@@ -68,7 +68,7 @@ final class OptionsTests: XCTestCase {
     }
 
     func testVersionAndAbi() {
-        XCTAssertTrue(BugSplat.sdkVersion.hasPrefix("9."), BugSplat.sdkVersion)
+        XCTAssertTrue(BugSplat.sdkVersion.hasPrefix("10."), BugSplat.sdkVersion)
         XCTAssertEqual(bugsplat_abi_version(), 1)
     }
 

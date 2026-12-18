@@ -137,6 +137,33 @@ do { try riskyOperation() } catch {
 
 `BugSplat.Report` builds structured reports by hand (threads, frames, modules, registers) for engines and script runtimes; `Report(exception:)` takes an `NSException`.
 
+### Breadcrumbs (experimental)
+
+Breadcrumbs are off by default. When you turn them on, every report carries a `breadcrumbs.bsb` file with the latest events and log messages. An event is something your code records; a log message is a line copied from your app's log. Log messages are stored exactly as your app logged them, so they can contain personal data: filter them before you pass them in.
+
+```swift
+options.breadcrumbs = .init()                         // 128 events and 256 log messages; set eventSlots/logSlots to change
+try BugSplat.start(options: options)
+
+try BugSplat.addBreadcrumb("purchase started", category: "store", level: .info, data: ["sku": "gems_100"])
+try BugSplat.addLogMessage(line, category: "network", level: .warning)
+```
+
+Both calls work from any thread, and also before `start`; entries added before `start` are kept when `start` turns breadcrumbs on. With breadcrumbs off they throw `BugSplatError` `.unsupported`. In Objective-C, set `config.breadcrumbs = YES` and call `[BugSplat addBreadcrumb:category:level:data:error:]` and `[BugSplat addLogMessage:category:level:data:error:]`.
+
+### Replay (experimental)
+
+Replay is off until you begin a recording. The SDK keeps the latest JPEG frames your app supplies and attaches them to every report as `replay.bsr`. The SDK does not capture the screen, so a frame shows whatever your app captured, including any personal data on screen.
+
+```swift
+try BugSplat.beginReplay()                            // 20 frames of up to 96 KiB, one a second
+let time = BugSplat.sessionClockMicroseconds          // read when you capture the frame
+try BugSplat.addReplayFrame(jpegData, width: 640, height: 360, captureTime: time)
+BugSplat.endReplay()
+```
+
+A frame larger than `frameCapacity` throws `.limitExceeded`; re-encode it smaller or skip it. Pass the capture time so the frames line up with breadcrumbs. `beginReplay(frameCount:frameCapacity:interval:maxWidth:maxHeight:)` changes the defaults.
+
 ### Hang detection
 
 With `options.hangDetection` set, the watchdog pings the main dispatch queue. Once it stops answering for `timeout`, a report of the whole process is captured out of process (`reportKind = hang`); with `.report` the app continues, with `.reportAndTerminate` the macOS dialog offers Wait / Close and terminates the app on Close. Processes without a main run loop call `BugSplat.heartbeat()`; extra threads register with `BugSplat.watchThread(name:)`.
