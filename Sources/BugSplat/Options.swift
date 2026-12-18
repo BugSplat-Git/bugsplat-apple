@@ -91,7 +91,7 @@ extension BugSplat {
         public var hangDetection: HangDetection? = nil
         /// Where reports are kept until uploaded. Default: one folder per app,
         /// `~/Library/Application Support/BugSplat/<bundle identifier>/` (inside the container for
-        /// sandboxed apps), or `<application>-<version>/` for a process without a bundle identifier.
+        /// sandboxed apps), or `<application>-<version>/` for a process outside an `.app` or `.appex`.
         public var storeDirectory: URL? = nil
         /// Override the `BugSplatMonitor` location (normally found inside the framework).
         public var monitorURL: URL? = nil

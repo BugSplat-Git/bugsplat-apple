@@ -249,7 +249,7 @@ Use `bugsplat-cli-x86_64-apple-darwin` on an Intel Mac. An app that also still s
 
 ### Diagnostics
 
-`BugSplat.logFileURL` is `BugSplat.log` inside the store; it is the first place to look. `options.logHandler` receives the same lines. Each app has its own store, `~/Library/Application Support/BugSplat/<bundle identifier>/` (inside the container when sandboxed), so apps never see each other's reports; a process without a bundle identifier, such as a command-line tool, uses `<application>-<version>/`. Set `options.storeDirectory` to put it elsewhere.
+`BugSplat.logFileURL` is `BugSplat.log` inside the store; it is the first place to look. `options.logHandler` receives the same lines. Each app has its own store, `~/Library/Application Support/BugSplat/<bundle identifier>/` (inside the container when sandboxed), so apps never see each other's reports; a process outside an `.app` or `.appex`, such as a command-line tool or an app run by `dotnet`, uses `<application>-<version>/`. Set `options.storeDirectory` to put it elsewhere.
 
 ### Signal handlers
 
