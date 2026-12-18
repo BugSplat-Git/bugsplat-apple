@@ -18,6 +18,7 @@
 #import "BugSplatTestSupport.h"
 #import "BugSplatUploadService.h"
 #import "BugSplatUploadService+Testing.h"
+#import "BugSplatUtilities.h"
 #import "MockBundle.h"
 #import "MockCrashReporter.h"
 #import "MockCrashStorage.h"
@@ -573,6 +574,50 @@
 
     XCTAssertNoThrow([self.bugSplat postException:[NSException exceptionWithName:@"Boom" reason:nil userInfo:nil]
                                        completion:nil]);
+}
+
+#pragma mark - Environment
+
+- (void)assertCommitCarriesCurrentEnvironment
+{
+    NSString *field = [NSString stringWithFormat:@"name=\"environment\"\r\n\r\n%@\r\n", BugSplatCurrentEnvironment()];
+    XCTAssertTrue([[self commitRequestBody] containsString:field]);
+}
+
+- (void)testPostException_SendsTheCurrentEnvironment
+{
+    [self installUploadService];
+    [self queueSuccessfulUploadFlow];
+
+    XCTestExpectation *expectation = [self expectationWithDescription:@"post completes"];
+    [self.bugSplat postException:[NSException exceptionWithName:@"Boom" reason:nil userInfo:nil]
+                      completion:^(BugSplatReportResult *result, NSError *error) {
+        [expectation fulfill];
+    }];
+    [self waitForExpectationsWithTimeout:5.0 handler:nil];
+
+    [self assertCommitCarriesCurrentEnvironment];
+}
+
+- (void)testPostFeedback_SendsTheCurrentEnvironment
+{
+    [self installUploadService];
+    [self queueSuccessfulUploadFlow];
+
+    XCTestExpectation *expectation = [self expectationWithDescription:@"feedback completes"];
+    [self.bugSplat postFeedback:@"Friction"
+                    description:nil
+                       userName:nil
+                      userEmail:nil
+                         appKey:nil
+                     attributes:nil
+                    attachments:nil
+                     completion:^(BugSplatFeedbackResult *result, NSError *error) {
+        [expectation fulfill];
+    }];
+    [self waitForExpectationsWithTimeout:5.0 handler:nil];
+
+    [self assertCommitCarriesCurrentEnvironment];
 }
 
 @end

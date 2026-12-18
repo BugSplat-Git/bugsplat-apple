@@ -321,4 +321,18 @@
     XCTAssertEqualObjects(result[0], range1);
 }
 
+#pragma mark - Environment
+
+- (void)testCurrentEnvironment_NamesOSVersionAndArchitecture
+{
+#if TARGET_OS_SIMULATOR
+    NSString *pattern = @"^(iOS|tvOS) \\d+\\.\\d+(\\.\\d+)? (arm64|x64( on arm64)?) \\(simulator\\)$";
+#else
+    NSString *pattern = @"^(macOS|iOS|tvOS) \\d+\\.\\d+(\\.\\d+)? \\([0-9A-Za-z]+\\) (arm64|x64( on arm64)?)$";
+#endif
+    NSString *environment = BugSplatCurrentEnvironment();
+    XCTAssertNotEqual([environment rangeOfString:pattern options:NSRegularExpressionSearch].location, NSNotFound,
+                      @"Unexpected environment: %@", environment);
+}
+
 @end

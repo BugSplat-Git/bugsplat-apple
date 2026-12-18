@@ -86,6 +86,7 @@ static NSString *const kBugSplatMetaKeyApplicationVersion = @"applicationVersion
 static NSString *const kBugSplatMetaKeyAppKey = @"appKey";
 static NSString *const kBugSplatMetaKeyNotes = @"notes";
 static NSString *const kBugSplatMetaKeySessionID = @"sessionID";
+static NSString *const kBugSplatMetaKeyEnvironment = @"environment";
 // Set once a persisted hang report has had its delegate attachments / application log
 // gathered at next launch, so offline-retry launches don't re-invoke the delegate.
 static NSString *const kBugSplatMetaKeyHangEnriched = @"hangEnriched";
@@ -607,6 +608,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     metadata[kBugSplatMetaKeyApplicationVersion] = self.resolvedApplicationVersion;
     // The hang happened in THIS session, so the current session ID is the right one
     metadata[kBugSplatMetaKeySessionID] = self.sessionID.UUIDString;
+    metadata[kBugSplatMetaKeyEnvironment] = BugSplatCurrentEnvironment();
     metadata[kBugSplatMetaKeyBundleIdentifier] = [self appStorageIdentifier];
     if (self.userName) metadata[kBugSplatMetaKeyUserName] = self.userName;
     if (self.userEmail) metadata[kBugSplatMetaKeyUserEmail] = self.userEmail;
@@ -833,6 +835,9 @@ didDetectHangWithDuration:(NSTimeInterval)duration
         }
         if (crashTimeProperties[kBugSplatMetaKeyAttributes]) {
             metadata[kBugSplatMetaKeyAttributes] = crashTimeProperties[kBugSplatMetaKeyAttributes];
+        }
+        if (crashTimeProperties[kBugSplatMetaKeyEnvironment]) {
+            metadata[kBugSplatMetaKeyEnvironment] = crashTimeProperties[kBugSplatMetaKeyEnvironment];
         }
         
         NSLog(@"BugSplat: Extracted crash-time metadata from crash report - database: %@, app: %@ %@",
@@ -1607,6 +1612,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     uploadMetadata.applicationLog = persistedMetadata[kBugSplatMetaKeyApplicationLog];
     uploadMetadata.notes = persistedMetadata[kBugSplatMetaKeyNotes];
     uploadMetadata.applicationKey = persistedMetadata[kBugSplatMetaKeyAppKey];
+    uploadMetadata.environment = persistedMetadata[kBugSplatMetaKeyEnvironment];
     
     // Convert text report to data for upload
     NSData *textCrashData = [crashReportText dataUsingEncoding:NSUTF8StringEncoding];
@@ -1741,6 +1747,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     metadata.notes = self.notes;
     metadata.crashTypeId = @"36";
     metadata.attributes = attributes;
+    metadata.environment = BugSplatCurrentEnvironment();
 
     [self.uploadService uploadFeedback:group description:description attachments:attachments metadata:metadata completion:completion];
 }
@@ -1957,6 +1964,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     metadata.notes = self.notes;
     metadata.crashTime = BugSplatPersistedTimestampFromDate(capturedAt);
     metadata.attributes = mergedAttributes;
+    metadata.environment = BugSplatCurrentEnvironment();
     // crashTypeId is deliberately left nil so the upload service stamps the platform's own
     // type (macOS/iOS) and the server symbolicates the report with the app's dSYMs.
 
@@ -2196,6 +2204,7 @@ didDetectHangWithDuration:(NSTimeInterval)duration
     // Session ID - identifies this session so a crash captured during it can be
     // associated with session-scoped data (e.g. per-session log files) at next launch
     crashMetadata[kBugSplatMetaKeySessionID] = self.sessionID.UUIDString;
+    crashMetadata[kBugSplatMetaKeyEnvironment] = BugSplatCurrentEnvironment();
 
     // Serialize and set on PLCrashReporter
     NSError *error = nil;
