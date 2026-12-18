@@ -7,3 +7,4 @@ Frameworks/
 native/
 *.xcframework.zip
 Tools/symbol-upload-macos
+Tools/bugsplat-cli

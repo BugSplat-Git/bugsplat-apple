@@ -198,11 +198,14 @@ try BugSplat.postPendingReports()                     // everything, silently, i
 
 ### Symbols
 
-Upload your app's dSYMs after every archive with [symbol-upload](https://docs.bugsplat.com/education/faq/how-to-upload-symbol-files-with-symbol-upload); it converts them to the Breakpad `.sym` files the server symbolicates Crashpad reports with:
+Upload your app's dSYMs after every archive with the [BugSplat CLI](https://github.com/BugSplat-Git/bugsplat-cli); `--dump-syms` converts them to the Breakpad `.sym` files the server symbolicates Crashpad reports with:
 
 ```sh
-symbol-upload-macos -b DATABASE -a "My App" -v "1.2.3 (456)" -f "**/*.dSYM" -d "$ARCHIVE_DSYMS_PATH" -m
+curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.5.0/bugsplat-cli-aarch64-apple-darwin.tar.gz" | tar xz --strip-components 1 bugsplat-cli-aarch64-apple-darwin/bugsplat
+./bugsplat symbols upload -b DATABASE -a "My App" -v "1.2.3 (456)" -d "$ARCHIVE_DSYMS_PATH" -f "**/*.dSYM" --dump-syms
 ```
+
+Use `bugsplat-cli-x86_64-apple-darwin` on an Intel Mac. In build scripts and CI, set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page; by hand, sign in once with `./bugsplat login`.
 
 `Symbol_Upload_Examples/Build-Phase-symbol-upload.sh` shows a build-phase script. Keep bitcode off.
 
