@@ -14,11 +14,11 @@
 
 ## Introduction 👋
 
-BugSplat 9 for Apple platforms is a Swift API over [bugsplat-native](https://github.com/BugSplat-Git/bugsplat-native), BugSplat's cross-platform crash reporter built on Crashpad. It reports crashes, hangs, caught errors and user feedback from macOS, iOS and tvOS apps to [BugSplat](https://www.bugsplat.com).
+BugSplat 10 for Apple platforms is a Swift API over [bugsplat-native](https://github.com/BugSplat-Git/bugsplat-native), BugSplat's cross-platform crash reporter built on Crashpad. It reports crashes, hangs, caught errors and user feedback from macOS, iOS and tvOS apps to [BugSplat](https://www.bugsplat.com).
 
 On macOS everything that matters happens **out of process**: `BugSplatMonitor` captures the crash and writes the dump, `BugSplatReporter.app` shows the dialog and uploads the report, and the support-response page opens for the user. Your app only describes the report. On iOS and tvOS capture is in process and reports are sent at the next launch.
 
-Version 9 is a new SDK, not an update: the API is Swift-first, the reporter is the same themeable one used on Windows and Linux, and the previous in-process crash reporter is gone. See [Migrating from 2.x and 3.x](#migrating-from-2x-and-3x) if you are upgrading.
+Version 10 is a new SDK, not an update: the API is Swift-first, the reporter is the same themeable one used on Windows and Linux, and the previous in-process crash reporter is gone. See [Migrating from 4.x and earlier](#migrating-from-4x-and-earlier) if you are upgrading.
 
 ## Requirements 📋
 
@@ -34,7 +34,7 @@ Add `https://github.com/BugSplat-Git/bugsplat-apple` to your project's package d
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BugSplat-Git/bugsplat-apple.git", from: "9.0.0")
+    .package(url: "https://github.com/BugSplat-Git/bugsplat-apple.git", from: "10.0.0")
 ]
 ```
 
@@ -44,7 +44,7 @@ dependencies: [
 ### CocoaPods
 
 ```ruby
-pod 'BugSplat', '~> 9.0'
+pod 'BugSplat', '~> 10.0'
 ```
 
 ### Manual
@@ -125,17 +125,42 @@ print(BugSplat.environment!)                          // "macOS 15.2 (24C101) ar
 ```swift
 try BugSplat.captureReport()                          // a dump of the live process; the app keeps running
 
-let result = try await BugSplat.postFeedback(title: "Login button unresponsive",
-                                             description: "Nothing happens on the first tap",
+let result = try await BugSplat.postFeedback(group: "Bug",
+                                             description: "The login button does nothing on the first tap",
                                              attachments: [screenshotURL])
 print(result.crashId, result.infoURL ?? "")
+```
 
+`group` is the category the feedback is filed under, such as `Bug`, `Friction`, `Configuration`, `Idea` or `UX (Menus)`; feedback with the same group is listed together. Put the specifics of one report in the description. In Objective-C: `[BugSplat postFeedback:@"Bug" description:... attachments:@[] completion:...]`.
+
+### Non-fatal errors
+
+`postError` and `postException` send the stack of something your app caught and recovered from, while it keeps running. Each is a structured report (type 21) with the calling thread's stack, or the stack an `NSException` was raised on, and it goes through the upload policy like any other report.
+
+```swift
 do { try riskyOperation() } catch {
-    try await BugSplat.post(error)                    // a structured report with the call stack
+    try await BugSplat.postError(error, attributes: ["screen": "Checkout"])
+}
+
+try await BugSplat.postException(exception)                       // a caught NSException
+try await BugSplat.postException(name: "ImageDecodeFailure",      // neither an Error nor an NSException
+                                 reason: "unsupported pixel format \(format)",
+                                 attributes: ["asset": assetID],
+                                 attachments: [sidecarURL])
+```
+
+```objc
+@try {
+    [self riskyOperation];
+} @catch (NSException *exception) {
+    [BugSplat postException:exception attributes:@{@"screen": @"Checkout"} attachments:nil
+                 completion:^(BugSplatUploadResult *result, NSError *error) { /* main queue */ }];
 }
 ```
 
-`BugSplat.Report` builds structured reports by hand (threads, frames, modules, registers) for engines and script runtimes; `Report(exception:)` takes an `NSException`.
+`attributes` are sent with that report only, over the session's attributes of the same name. Every report sent this way also carries `bugsplat-nonfatal` (`true`), `bugsplat-nonfatal-name` and `bugsplat-nonfatal-captured-at`, and `postError` adds `bugsplat-nonfatal-error-domain` and `bugsplat-nonfatal-error-code`; these are set last, so your attributes cannot change them. Keep `name` stable and low-cardinality and put what varies in `reason` or the attributes.
+
+`BugSplat.Report` builds structured reports by hand (threads, frames, modules, registers) for engines and script runtimes.
 
 ### Breadcrumbs (experimental)
 
@@ -184,6 +209,19 @@ func bugSplatDidSendReport(crashId: Int64, infoURL: URL?, folder: URL) {
 }
 ```
 
+### Deciding whether to send a crash report
+
+Implement `bugSplatShouldSendCrashReport(_:)` to look at a crash or hang report from an earlier session before it is sent. Return `false` and the report is deleted: nothing is uploaded and no prompt shows it.
+
+```swift
+func bugSplatShouldSendCrashReport(_ crashInfo: BugSplatCrashInfo) -> Bool {
+    analytics.recordCrashOnce(id: crashInfo.reportID, at: crashInfo.crashDate)
+    return settings.crashReportingEnabled
+}
+```
+
+`BugSplatCrashInfo` has `type` (`.crash` or `.hang`), `reportID`, `crashDate`, `applicationName`, `applicationVersion`, `signalOrExceptionCode`, `attributes`, `retryCount` and, in Swift, the whole `PendingReport`. The hook runs on a background thread, at the next launch on iOS and tvOS (set the delegate before `start`) and on every platform for the reports `BugSplat.postPendingReports()` sends. It is asked again before each retry of a failed upload, so count crashes by `reportID`. It is not asked for feedback, `postError`, `postException` or `BugSplat.send(_:)`, which your app sends itself. On macOS under `.dialog` and `.quiet`, `BugSplatReporter.app` sends a crash right after the app has died, before the app could be asked; to decide on macOS, use `.manual` and call `BugSplat.postPendingReports()` at launch.
+
 ### Pending reports
 
 Under `.manual` (any platform) the app owns the reports:
@@ -205,19 +243,23 @@ curl -sL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v0.5.0/
 ./bugsplat symbols upload -b DATABASE -a "My App" -v "1.2.3 (456)" -d "$ARCHIVE_DSYMS_PATH" -f "**/*.dSYM" --dump-syms
 ```
 
-Use `bugsplat-cli-x86_64-apple-darwin` on an Intel Mac. In build scripts and CI, set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page; by hand, sign in once with `./bugsplat login`.
+Use `bugsplat-cli-x86_64-apple-darwin` on an Intel Mac. An app that also still ships a 4.x build should upload that build's dSYMs without `--dump-syms` as well, since 4.x reports are symbolicated from the dSYMs themselves. In build scripts and CI, set `BUGSPLAT_CLIENT_ID` and `BUGSPLAT_CLIENT_SECRET` to OAuth client credentials from your database's [Integrations](https://app.bugsplat.com/v2/database/integrations#oauth) page; by hand, sign in once with `./bugsplat login`.
 
-`Symbol_Upload_Examples/Build-Phase-symbol-upload.sh` shows a build-phase script. Keep bitcode off.
+`Symbol_Upload_Examples/Build-Phase-symbol-upload.sh` shows a build-phase script that uploads with `--dump-syms`. Keep bitcode off.
 
 ### Diagnostics
 
-`BugSplat.logFileURL` is `BugSplat.log` inside the store (`~/Library/Application Support/BugSplat/<application>-<version>/`); it is the first place to look. `options.logHandler` receives the same lines.
+`BugSplat.logFileURL` is `BugSplat.log` inside the store; it is the first place to look. `options.logHandler` receives the same lines. Each app has its own store, `~/Library/Application Support/BugSplat/<bundle identifier>/` (inside the container when sandboxed), so apps never see each other's reports; a process without a bundle identifier, such as a command-line tool, uses `<application>-<version>/`. Set `options.storeDirectory` to put it elsewhere.
 
-## Migrating from 2.x and 3.x
+### Signal handlers
 
-Concepts carry over; names do not. There are no compatibility shims: old-style calls do not compile, and reports left behind by 2.x/3.x are not imported.
+On macOS the monitor only takes the process's `EXC_CRASH`, so a fault that a runtime such as Mono recovers from in its own signal handler (a `NullReferenceException`) is never reported. For such hosts set `options.useBSDSignalHandlers = true` (`config.useBSDSignalHandlers = YES`) before `start`: BugSplat then installs signal handlers for SIGSEGV, SIGBUS, SIGILL and SIGFPE, and a fault the runtime declines is dumped on the thread where it happened rather than when the process dies. A runtime whose handlers are installed after `start` has to pass on the faults that are not its own (for Mono, turn signal chaining on). tvOS always captures with signal handlers, so the option changes nothing there. iOS does not have it: the in-process handler takes hardware faults on a Mach exception port before they become signals, so every fault a runtime recovers from would be reported.
 
-| 2.x / 3.x | 9.0 |
+## Migrating from 4.x and earlier
+
+Concepts carry over; most names do not. There are no compatibility shims: old-style calls do not compile, and reports left behind by 4.x and earlier are not imported.
+
+| 4.x and earlier | 10.0 |
 |---|---|
 | `BugSplat.shared().start()` with properties set before it | `try BugSplat.start(database:application:version:options:)` |
 | `bugSplatDatabase`, `applicationName`, `applicationVersion` | parameters of `start` (Info.plist defaults unchanged) |
@@ -226,10 +268,15 @@ Concepts carry over; names do not. There are no compatibility shims: old-style c
 | `BugSplatDelegate.attachments(for:sessionID:)`, `BugSplatAttachment` | `try BugSplat.addAttachment(url)` / `removeAttachment`, at any time; files are copied at crash time, so per-session files and `sessionID` are no longer needed |
 | `autoSubmitCrashReport` | `options.uploadPolicy` (`.dialog` / `.quiet` / `.manual`) and `BugSplat.isQuietMode` |
 | `enableHangDetection`, `hangDetectionThreshold`, `autoSubmitFatalHangReport` | `options.hangDetection = .init(timeout:policy:)`; non-fatal hangs are reported too |
-| `postFeedback(title:description:userName:userEmail:appKey:attributes:attachments:completion:)` | `try await BugSplat.postFeedback(title:description:attachments:)` (user, email, key and attributes come from the session) |
+| `postFeedback(group:description:userName:userEmail:appKey:attributes:attachments:completion:)` (`postFeedback(title:...)` before 4.0) | `try await BugSplat.postFeedback(group:description:attachments:)`; Objective-C `[BugSplat postFeedback:description:attachments:completion:]` (user, email, key and attributes come from the session) |
+| `postError(_:attributes:attachments:completion:)`, `postException(_:attributes:attachments:completion:)`, `postException(name:reason:attributes:attachments:completion:)` | the same names, as `async` calls in Swift and with completion handlers in Objective-C; attachments are file URLs. Reports are structured reports (type 21) with the `bugsplat-nonfatal` attributes, and they follow the upload policy |
+| `BugSplatReportResult`, `BugSplatFeedbackResult` | `UploadResult` (`BugSplatUploadResult` in Objective-C): `crashId`, `infoURL`, `stackKeyId`, `httpStatus` |
+| delegate `bugSplat(_:shouldSendCrashReport:)` with `BugSplatCrashInfo` | delegate `bugSplatShouldSendCrashReport(_:)` with `BugSplatCrashInfo`; `sessionID` becomes `reportID`, and macOS crashes reach it only under `.manual` (see [Deciding whether to send a crash report](#deciding-whether-to-send-a-crash-report)) |
+| `useBSDSignalHandlers` | `options.useBSDSignalHandlers` on macOS (no effect on tvOS); not available on iOS (see [Signal handlers](#signal-handlers)) |
+| `Application Support/BugSplat/<bundle id>/Crashes` | `Application Support/BugSplat/<bundle identifier>/`, still one store per app |
 | `bannerImage`, `askUserDetails`, `persistUserDetails`, `presentModally`, `expirationTimeInterval` | the reporter theme (`theme.json`) and `preferences.json` in the store |
 | delegate `willSend` / `didFinishSending` / `didFail` (macOS) | none: the dialog and upload run after the app has died; on iOS/tvOS see `BugSplatDelegate` |
-| PLCrashReporter `.crashlog` reports (type 13) | Crashpad minidumps (type 5); symbolication from `.sym` files produced from your dSYMs |
+| PLCrashReporter `.crashlog` reports (type 13) | Crashpad minidumps (type 5); symbolication from `.sym` files produced from your dSYMs (`bugsplat symbols upload --dump-syms`) |
 
 ## Examples 🧑‍🏫
 

@@ -1,9 +1,9 @@
 Pod::Spec.new do |s|
   s.name         = 'BugSplat'
-  s.version      = '9.0.0'
+  s.version      = '10.0.0'
   s.summary      = 'BugSplat crash, hang, error and feedback reporting for macOS, iOS and tvOS'
   s.description  = <<-DESC
-    BugSplat 9 is a Swift API over bugsplat-native, BugSplat's cross-platform crash reporter built
+    BugSplat 10 is a Swift API over bugsplat-native, BugSplat's cross-platform crash reporter built
     on Crashpad. On macOS capture, the dialog and the upload run out of process (BugSplatMonitor,
     BugSplatReporter.app); on iOS and tvOS capture is in process and reports are sent at the next launch.
   DESC

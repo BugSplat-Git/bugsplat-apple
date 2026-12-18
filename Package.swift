@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// BugSplat for Apple platforms, 9.0: a Swift API over bugsplat-native's C ABI.
+// BugSplat for Apple platforms, 10.0: a Swift API over bugsplat-native's C ABI.
 //
 // Two targets:
 //   BugSplatNative  the binary framework produced by bugsplat-native

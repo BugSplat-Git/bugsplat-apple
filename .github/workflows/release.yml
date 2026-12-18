@@ -2,7 +2,7 @@ name: release
 
 # Builds BugSplatNative.xcframework from bugsplat-native at a ref, publishes it as a GitHub release
 # asset, and rewrites Package.swift so consumers get the binary target by URL + checksum.
-# Versions come from bugsplat-native's VERSION file (9.x.y; every repo tags the same version).
+# Versions come from bugsplat-native's VERSION file (10.x.y; every repo tags the same version).
 on:
   workflow_dispatch:
     inputs:
