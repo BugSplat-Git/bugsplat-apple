@@ -20,5 +20,6 @@ if [ ! -x "$BUGSPLAT_CLI_DIR/bugsplat" ]; then
     curl -sSfL "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/$BUGSPLAT_CLI_VERSION/bugsplat-cli-$BUGSPLAT_CLI_TARGET.tar.gz" | tar xz -C "$BUGSPLAT_CLI_DIR" --strip-components 1 "bugsplat-cli-$BUGSPLAT_CLI_TARGET/bugsplat"
 fi
 
-# change this line to set the parameters of -b, -a and -v
-"$BUGSPLAT_CLI_DIR/bugsplat" symbols upload -b "Fred" -a "App Name" -v "1.0 (1)" -d "$BUILT_PRODUCTS_DIR" -f "**/*.dSYM"
+# change this line to set the parameters of -b, -a and -v. --dump-syms turns each dSYM into the Breakpad
+# .sym file BugSplat 10.0's crash reports are symbolicated with and uploads that instead.
+"$BUGSPLAT_CLI_DIR/bugsplat" symbols upload -b "Fred" -a "App Name" -v "1.0 (1)" -d "$BUILT_PRODUCTS_DIR" -f "**/*.dSYM" --dump-syms
